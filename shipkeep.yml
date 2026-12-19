@@ -1,0 +1,22 @@
+version: 1
+name: demo
+
+build:
+  type: dockerfile
+
+run:
+  port: 3000
+  read_only_root: true
+  healthcheck:
+    path: /health
+
+resources:
+  cpu: 200m
+  memory: 128Mi
+
+# Two containers, so that a deployment replaces them while the page keeps answering.
+scale:
+  replicas: 2
+
+domains:
+  - demo.shipkeep.dev
