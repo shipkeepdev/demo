@@ -1,4 +1,4 @@
 {
-  "number": 1,
-  "title": "First deployment"
+  "number": 2,
+  "title": "Deployed by a push to main"
 }
