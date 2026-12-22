@@ -12,6 +12,7 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.ico': 'image/x-icon',
+  '.jpg': 'image/jpeg',
   '.js': 'text/javascript; charset=utf-8',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
@@ -102,7 +103,7 @@ export async function createApp({ root = new URL('.', import.meta.url), now = Da
 
     const file = files.get(path);
     if (!file) return send(404, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Not found\n');
-    const caching = /\.(woff2|webp|png|ico)$/.test(path) ? 'public, max-age=604800' : 'no-cache';
+    const caching = /\.(woff2|webp|jpg|png|ico)$/.test(path) ? 'public, max-age=604800' : 'no-cache';
     if (request.headers['if-none-match'] === file.etag)
       return send(304, { ETag: file.etag, 'Cache-Control': caching });
     return send(200, { 'Content-Type': file.type, 'Cache-Control': caching, ETag: file.etag }, file.body);

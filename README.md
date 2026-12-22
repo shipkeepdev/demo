@@ -1,6 +1,6 @@
 # Shipkeep live demo
 
-The page at [demo.shipkeep.dev](https://demo.shipkeep.dev): a small Node.js app that [Shipkeep](https://shipkeep.dev) deploys from this repository. It draws them as the cargo of a ship: a light goes to the container that answers each request, and a crane changes the cargo when a release replaces the one before.
+The page at [demo.shipkeep.dev](https://demo.shipkeep.dev): a small Node.js app that [Shipkeep](https://shipkeep.dev) deploys from this repository. Its containers are the cargo of a ship: each has its real name painted on, a light goes to the one that answers each request, and a crane changes the cargo when a release replaces the one before.
 
 The server behind it is sponsored by [Enzonic](https://enzonic.com).
 
@@ -27,7 +27,8 @@ npm test
 | File | What it is |
 | --- | --- |
 | `server.js` | The server: the files of `public/`, `/health`, `/api/status` and `/api/log` |
-| `public/ship.js` | The drawing |
+| `public/ship.js` | The scene: it puts the pictures together, paints the names and moves the cargo |
+| `public/ship/` | The pictures of the ship, at dusk and by day, and `map.js`, which says where everything is in them |
 | `public/demo.js`, `public/demo.css` | What the page asks the app, and its styles |
 | `public/index.html` | The page |
 | `release.json` | The log of releases: its last line is this one |
@@ -37,3 +38,5 @@ The colours, the type and the theme are those of [Shipkeep's landing page](https
 ## License
 
 [Apache-2.0](LICENSE). Geist and Geist Mono are under the OFL-1.1, and the Tabler Icons under the MIT license: their texts are in `public/fonts`. The MinervaDesk screenshot belongs to MinervaDesk.
+
+The ship is our own 3D model, path traced with [three.js](https://threejs.org) and [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) (MIT) under skies from [Poly Haven](https://polyhaven.com) (CC0).

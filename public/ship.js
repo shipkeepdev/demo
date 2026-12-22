@@ -1,270 +1,337 @@
-// The drawing: a ship, which is the server, and on its deck one container for each of the app's that
-// answered lately. window.ship takes what demo.js learnt; nothing here asks the app anything.
+// The scene: a ship, which is the server, and on its deck one container for each of the app's that
+// answered lately. The ship is our own 3D model, rendered to pictures once (ship/): the sea and the ship,
+// then every live container, unpainted, lit and hanging from the crane. This file puts them together,
+// paints the names, and moves the cargo. window.ship takes what demo.js learnt; nothing here asks the
+// app anything.
 (() => {
+  const map = window.shipMap; // where everything is in the pictures, in their pixels
   const canvas = document.getElementById('ship');
   const ctx = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  const mono = (size, weight = 400) => `${weight} ${size}px "Geist Mono", ui-monospace, monospace`;
-  const white = (alpha) => `rgba(242,242,243,${alpha})`;
+  const PLACES = [1, 0, 3, 2]; // the order in which the four places are taken
+  const DOWN = 2300; // milliseconds a container takes to come aboard, and to leave
+  const AWAY = 1300; // the same for the crane without a container
   const boxes = new Map(); // container name -> its box
   const lights = []; // requests on their way
+  const pictures = {}; // theme -> its pictures, once loaded
+  let theme = '';
+  let ratio = 1;
   let W = 0;
   let H = 0;
-  let g = {}; // the geometry of the ship at this size
+  let view = { scale: 1, x: 0, y: 0, small: false };
+  let back; // the sea and the ship at the size of this window
+  let sea; // the water alone
+  let veil; // what fades the scene into the page, and keeps the words readable
   let last = 0;
   let visible = true;
   let frame = 0;
 
+  const surface = (width, height) => {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(width));
+    c.height = Math.max(1, Math.round(height));
+    return c;
+  };
+  const wanted = () => (document.documentElement.getAttribute('data-theme') === 'light' ? 'day' : 'dusk');
+  const load = async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return image;
+  };
+
+  /** From the pictures' pixels to the canvas's. */
+  const px = (x) => (x * view.scale + view.x) * ratio;
+  const py = (y) => (y * view.scale + view.y) * ratio;
+  const size = (n) => n * view.scale * ratio;
+
   const layout = () => {
-    const ratio = Math.min(devicePixelRatio || 1, 2);
+    ratio = Math.min(devicePixelRatio || 1, 2);
     W = canvas.clientWidth;
     H = canvas.clientHeight;
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const small = W < 760;
-    const length = Math.min(W - (small ? 24 : 40), 1240);
-    const left = (W - length) / 2;
-    const hull = small ? 46 : 74;
-    const water = H - (small ? 46 : 84);
-    const deck = water - hull;
-    const bridge = small ? 52 : 136;
-    const columns = small ? 1 : 2;
-    const gap = small ? 0 : 10;
-    const bow = small ? 34 : 84;
-    const room = length - bridge - bow - (small ? 16 : 30);
-    const wide = small ? Math.min(room, 220) : (room - 2 * gap) / 3;
-    const tall = Math.min(wide * 0.42, (deck - 34) / (small ? 4 : 2.35));
-    const first = left + bridge + (small ? 8 : 16);
-    g = { small, length, left, hull, water, deck, bridge, columns, gap, bow, wide, tall, first };
-    g.mast = { x: left + bridge * 0.5, y: deck - (small ? 118 : Math.min(tall * 1.9, 210)) };
-    place(true);
+    const lefts = map.slots.map((slot) => slot[0][0]);
+    const rights = map.slots.map((slot) => slot[1][0]);
+    // On a phone, a little aft: the name on the hull shows whole.
+    const middle = (Math.min(...lefts) + Math.max(...rights)) / 2 + (small ? 26 : 0);
+    // A phone looks closer, at the live cargo; elsewhere the whole ship fills the width.
+    const scale = small
+      ? Math.max(W / (map.w * 0.385), (H * 0.86) / map.h)
+      : Math.max(W / map.w, H / map.h);
+    const x = Math.min(0, Math.max(W - map.w * scale, W / 2 - middle * scale));
+    view = { scale, x, y: H - map.h * scale, small };
+    prepare();
   };
 
-  /** Gives each container its place: the ones that stay below, those arriving above, then down. */
-  const place = (now = false) => {
-    const aboard = [...boxes.values()].filter((box) => !box.leaving);
-    aboard.forEach((box, i) => {
-      const column = i % g.columns;
-      const tier = Math.floor(i / g.columns);
-      box.tx = g.first + column * (g.wide + g.gap);
-      box.ty = g.deck - (tier + 1) * g.tall - tier * 3;
-      if (now) {
-        box.x = box.tx;
-        if (!box.arriving) box.y = box.ty;
-      }
-    });
-  };
-
-  const rect = (x, y, w, h, line, fill) => {
-    if (fill) {
-      ctx.fillStyle = fill;
-      ctx.fillRect(x, y, w, h);
+  const prepare = () => {
+    const art = pictures[theme];
+    if (!art || !W) return;
+    back = surface(canvas.width, canvas.height);
+    const b = back.getContext('2d');
+    b.imageSmoothingQuality = 'high';
+    b.drawImage(art.scene, px(0), py(0), size(map.w), size(map.h));
+    sea = surface(canvas.width, canvas.height);
+    const s = sea.getContext('2d');
+    s.drawImage(art.water, px(0), py(0), size(map.w), size(map.h));
+    s.globalCompositeOperation = 'source-in';
+    s.drawImage(back, 0, 0);
+    veil = surface(canvas.width, canvas.height);
+    const v = veil.getContext('2d');
+    const page = theme === 'day' ? '255,255,255' : '0,0,0';
+    const fade = (from, to, stops) => {
+      const g = v.createLinearGradient(0, from * ratio, 0, to * ratio);
+      for (const [at, alpha] of stops) g.addColorStop(at, `rgba(${page},${alpha})`);
+      v.fillStyle = g;
+      v.fillRect(0, Math.min(from, to) * ratio, canvas.width, Math.abs(to - from) * ratio);
+    };
+    // The top belongs to the page; the words darken only the sky behind them.
+    const top = Math.max(0, view.y);
+    v.fillStyle = `rgb(${page})`;
+    v.fillRect(0, 0, canvas.width, top * ratio);
+    if (view.small) fade(top, H * 0.62, [[0, 1], [0.2, 0.86], [0.55, 0.62], [0.8, 0.3], [1, 0]]);
+    else {
+      fade(0, Math.min(H * 0.42, 340), [[0, 1], [0.16, 0.86], [0.45, 0.5], [0.75, 0.16], [1, 0]]);
+      const words = surface(canvas.width, canvas.height);
+      const w = words.getContext('2d');
+      const across = w.createLinearGradient(0, 0, canvas.width * 0.72, 0);
+      for (const [at, alpha] of [[0, 0.66], [0.55, 0.5], [1, 0]]) across.addColorStop(at, `rgba(${page},${alpha})`);
+      w.fillStyle = across;
+      w.fillRect(0, 0, canvas.width, canvas.height);
+      w.globalCompositeOperation = 'destination-in';
+      const down = w.createLinearGradient(0, 0, 0, Math.min(H * 0.6, 500) * ratio);
+      for (const [at, alpha] of [[0, 1], [0.68, 0.9], [1, 0]]) down.addColorStop(at, `rgba(0,0,0,${alpha})`);
+      w.fillStyle = down;
+      w.fillRect(0, 0, canvas.width, canvas.height);
+      v.drawImage(words, 0, 0);
     }
-    ctx.strokeStyle = line;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w) - 1, Math.round(h) - 1);
-  };
-  const line = (points, style, width = 1, dash = []) => {
-    ctx.beginPath();
-    points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.setLineDash(dash);
-    ctx.strokeStyle = style;
-    ctx.lineWidth = width;
-    ctx.stroke();
-    ctx.setLineDash([]);
-  };
-  const text = (value, x, y, font, style) => {
-    ctx.font = font;
-    ctx.fillStyle = style;
-    ctx.fillText(value, x, y);
+    fade(H, H - Math.min(110, H * 0.13), [[0, 1], [0.25, 0.8], [1, 0]]);
+    for (const box of boxes.values()) box.look = null;
   };
 
-  /** A container's side: its posts, its ribs, and what is painted on it. */
-  const side = (x, y, name, detail, glow, dim = 1) => {
-    const { wide: w, tall: h, small } = g;
-    rect(x, y, w, h, white((0.42 + glow * 0.58) * dim), '#000');
-    if (glow > 0.01) {
-      ctx.fillStyle = white(glow * 0.2);
-      ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+  const show = async () => {
+    const name = wanted();
+    theme = name;
+    if (!pictures[name]) {
+      const [scene, cargo, water] = await Promise.all(
+        [`ship/${name}.webp`, `ship/${name}-cargo.webp`, 'ship/water.webp'].map(load),
+      );
+      pictures[name] = { scene, cargo, water };
     }
-    const step = small ? 7 : 10;
-    for (let rib = x + step * 1.5; rib < x + w - step; rib += step)
-      line([[rib, y + 6], [rib, y + h - 6]], white((0.09 + glow * 0.16) * dim));
-    const size = Math.min(w / 8.6, h * 0.34, 34);
-    const band = size * 1.5;
-    const pad = small ? 10 : 16;
-    ctx.font = mono(size, 500);
-    // The name is read on a plain panel, as on a real container.
-    const panel = Math.min(ctx.measureText(name).width + pad, w - pad - 4);
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x + pad / 2, y + h * 0.5 - band * 0.62, panel, band + (detail ? size * 0.75 : 0));
-    if (glow > 0.01) {
-      ctx.fillStyle = white(glow * 0.2);
-      ctx.fillRect(x + pad / 2, y + h * 0.5 - band * 0.62, panel, band + (detail ? size * 0.75 : 0));
+    if (theme !== name) return;
+    prepare();
+    canvas.dataset.ready = '';
+    wake();
+  };
+
+  const cut = (name) => map.themes[theme][name]; // x, y, width, height in the sheet, then where it goes
+  const sprite = (to, name, dx = 0, dy = 0) => {
+    const at = cut(name);
+    if (!at) return;
+    const [x, y, w, h, left, top] = at;
+    to.drawImage(pictures[theme].cargo, x, y, w, h, px(left) + dx, py(top) + dy, size(w), size(h));
+  };
+
+  /**
+   * A live container with its name on it. The letters are set flat, bent column by column to the side of
+   * the container, then filled with the picture of the same container painted white: they follow its
+   * corrugations, its dirt and its light.
+   */
+  const paint = (box) => {
+    const [, , w, h, left, top] = cut(`coral${box.place}`);
+    const x0 = Math.floor(px(left));
+    const y0 = Math.floor(py(top));
+    const width = size(w) + 2;
+    const height = size(h) + 2;
+    const [tl, tr, br, bl] = map.slots[box.place].map(([x, y]) => [px(x) - x0, py(y) - y0]);
+    const tallest = bl[1] - tl[1];
+    const flat = surface((br[0] - bl[0]) * 2, tallest * 2);
+    const f = flat.getContext('2d');
+    f.fillStyle = '#fff';
+    f.textBaseline = 'alphabetic';
+    const margin = box.place > 1 ? 0.13 : 0.055; // the row behind starts under a guard rail
+    const set = (text, share, limit, y) => {
+      f.font = '600 100px "Geist Mono", ui-monospace, monospace';
+      const px100 = f.measureText(text).width;
+      const s = Math.min((flat.width * share * 100) / px100, flat.height * limit);
+      f.font = `600 ${s}px "Geist Mono", ui-monospace, monospace`;
+      f.fillText(text, flat.width * margin, flat.height * y);
+    };
+    set(box.name, 0.9 - margin, 0.46, 0.53);
+    set(`release ${box.release}`, 0.5, 0.235, 0.82);
+    const letters = surface(width, height);
+    const l = letters.getContext('2d');
+    l.imageSmoothingQuality = 'high';
+    const from = Math.round(tl[0]);
+    const span = Math.round(tr[0]) - from;
+    const near = bl[1] - tl[1];
+    const far = br[1] - tr[1];
+    const along = (t) => (t * far) / ((1 - t) * near + t * far); // where a column is on the real side
+    for (let i = 0; i < span; i++) {
+      const a = along(i / span) * flat.width;
+      const b = along((i + 1) / span) * flat.width;
+      const t = (i + 0.5) / span;
+      const y = tl[1] + (tr[1] - tl[1]) * t;
+      l.drawImage(flat, a, 0, Math.max(0.5, b - a), flat.height, from + i, y, 1, near + (far - near) * t);
     }
-    text(name, x + pad, y + h * 0.5 + size * 0.18, mono(size, 500), white((0.82 + glow * 0.18) * dim));
-    if (detail) text(detail, x + pad, y + h * 0.5 + size * 1.02, mono(Math.max(11, size * 0.42)), white(0.62 * dim));
+    const side = (lit) => {
+      const c = surface(width, height);
+      const s = c.getContext('2d');
+      s.drawImage(letters, 0, 0);
+      s.globalCompositeOperation = 'source-in';
+      sprite(s, `white${box.place}${lit}`, -x0, -y0);
+      s.globalCompositeOperation = 'destination-over';
+      sprite(s, `coral${box.place}${lit}`, -x0, -y0);
+      return c;
+    };
+    return { x: x0, y: y0, plain: side(''), lit: side('lit') };
   };
 
-  const sea = (time) => {
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, g.water, W, H - g.water);
-    const lit = [...boxes.values()].filter((box) => box.glow > 0.02 && !box.leaving);
-    for (let i = 0; i < 7; i++) {
-      const y = g.water + 3 + i * i * (g.small ? 1 : 1.7) + i * 2;
-      if (y > H) break;
-      const long = 26 + i * 16;
-      const offset = time * (0.006 + i * 0.004) * (i % 2 ? 1 : -1);
-      const draw = (from, to, alpha) => {
-        ctx.beginPath();
-        ctx.moveTo(from, y);
-        ctx.lineTo(to, y);
-        ctx.setLineDash([long, long * 0.7 + (i % 3) * 14]);
-        ctx.lineDashOffset = offset - from;
-        ctx.strokeStyle = white(alpha);
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.setLineDash([]);
-      };
-      draw(0, W, 0.34 - i * 0.035);
-      // A container that answers shows on the water.
-      for (const box of lit) draw(box.x + i * 6, box.x + g.wide - i * 6, box.glow * (0.75 - i * 0.09));
+  /** Each new container takes a free place; a fifth one waits on the quay. */
+  const place = () => {
+    const taken = new Set([...boxes.values()].map((box) => box.place));
+    for (const box of boxes.values()) {
+      if (box.place !== null || box.leaving) continue;
+      const free = PLACES.find((p) => !taken.has(p));
+      if (free === undefined) return;
+      box.place = free;
+      box.look = null;
+      box.step = still.matches ? 'aboard' : 'coming';
+      box.since = 0;
+      taken.add(free);
     }
   };
 
-  const hull = () => {
-    const { left, length, deck, water, hull: h, small, bow, bridge } = g;
-    const right = left + length;
-    ctx.beginPath();
-    ctx.moveTo(left, deck);
-    ctx.lineTo(right - bow, deck);
-    ctx.lineTo(right - bow * 0.55, deck - (small ? 8 : 16));
-    ctx.lineTo(right, deck - (small ? 8 : 16));
-    ctx.quadraticCurveTo(right - bow * 0.5, deck + h * 0.5, right - bow * 0.72, water + 2);
-    ctx.lineTo(left + (small ? 12 : 26), water + 2);
-    ctx.quadraticCurveTo(left + 4, water - h * 0.25, left, deck);
-    ctx.closePath();
-    ctx.fillStyle = '#0B0B0C';
-    ctx.fill();
-    ctx.strokeStyle = white(0.7);
-    ctx.lineWidth = 1.25;
-    ctx.stroke();
-    line([[left + 6, deck + h * 0.68], [right - bow * 0.62, deck + h * 0.68]], white(0.16));
-    text('SHIPKEEP-DEMO', left + bridge + (small ? 8 : 16), deck + h * 0.44, mono(small ? 11 : 15, 500), white(0.8));
-    // The chevrons, at the bow.
-    const c = small ? 6 : 10;
-    const x = right - bow * (small ? 1.35 : 1.15);
-    const y = deck + h * 0.42;
-    line([[x - c, y], [x, y - c], [x + c, y]], white(0.9), small ? 2 : 3);
-    line([[x - c, y + c * 0.75], [x, y - c * 0.25], [x + c, y + c * 0.75]], white(0.42), small ? 2 : 3);
-
-    // The bridge, where every request arrives.
-    const tower = deck - g.mast.y - (small ? 26 : 44);
-    const floors = small ? 3 : 4;
-    const each = tower / floors;
-    for (let i = 0; i < floors; i++) {
-      const inset = i * (small ? 3 : 8);
-      const fx = left + (small ? 5 : 14) + inset;
-      const fw = bridge - (small ? 10 : 28) - inset * 2;
-      const fy = deck - (i + 1) * each;
-      rect(fx, fy, fw, each + 1, white(0.5), '#000');
-      const windows = small ? 3 : 5;
-      for (let n = 0; n < windows; n++)
-        rect(fx + ((n + 0.5) * fw) / windows - (small ? 2 : 5), fy + each * 0.34, small ? 4 : 10, each * 0.3, white(0.28));
+  const ease = (t) => 1 - (1 - t) ** 3;
+  /** How high a box and the crane's hook are, in canvas pixels, as this step goes on. */
+  const move = (box, past) => {
+    box.since += past;
+    const height = py(map.slots[box.place][3][1]) + 60 * ratio;
+    const part = (time) => Math.min(1, box.since / time);
+    const next = (step) => {
+      box.step = step;
+      box.since = 0;
+    };
+    let up = 0;
+    let hook = null;
+    if (box.step === 'coming') {
+      up = hook = height * (1 - ease(part(DOWN)));
+      if (part(DOWN) === 1) next('released');
+    } else if (box.step === 'released') {
+      hook = height * part(AWAY) ** 2;
+      if (part(AWAY) === 1) next('aboard');
+    } else if (box.step === 'hooked') {
+      hook = height * (1 - ease(part(AWAY)));
+      if (part(AWAY) === 1) next('going');
+    } else if (box.step === 'going') {
+      up = hook = height * part(DOWN) ** 2;
+      if (part(DOWN) === 1) next('gone');
     }
-    line([[g.mast.x, deck - tower], [g.mast.x, g.mast.y]], white(0.6));
-    ctx.beginPath();
-    ctx.arc(g.mast.x, g.mast.y, small ? 3 : 4, 0, Math.PI * 2);
-    ctx.fillStyle = '#000';
-    ctx.fill();
-    ctx.strokeStyle = white(0.95);
-    ctx.stroke();
-    if (!small) text('Caddy', g.mast.x + 14, g.mast.y - 12, mono(12), white(0.6));
+    const sway = up ? Math.sin(box.since / 420) * Math.min(5, up / (60 * ratio)) * ratio : 0;
+    return { up, hook, sway };
   };
 
-  /** The neighbour's cargo: drawn where there is room, and never lit, since this page knows nothing of it. */
-  const neighbour = () => {
-    if (g.small) return;
-    const x = g.first + 2 * (g.wide + g.gap);
-    side(x, g.deck - g.tall, 'minervadesk', 'another app, on its own', 0, 0.5);
-  };
-
-  const route = (box) => {
-    const top = Math.min(g.mast.y, box ? box.y - 12 : g.mast.y);
-    const points = [
-      [g.mast.x, -10],
-      [g.mast.x, g.mast.y],
-    ];
-    if (box) points.push([g.mast.x, top], [box.x + g.wide / 2, top], [box.x + g.wide / 2, box.y + 4]);
-    else points.push([g.left - 14, g.mast.y], [g.left - 14, g.water + 20]);
-    return points;
-  };
-  const at = (points, part) => {
-    const lengths = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
-    let rest = lengths.reduce((a, b) => a + b, 0) * part;
-    for (let i = 0; i < lengths.length; i++) {
-      if (rest <= lengths[i]) {
-        const f = lengths[i] ? rest / lengths[i] : 0;
-        return [points[i][0] + (points[i + 1][0] - points[i][0]) * f, points[i][1] + (points[i + 1][1] - points[i][1]) * f];
-      }
-      rest -= lengths[i];
+  const water = (time) => {
+    ctx.drawImage(back, 0, 0);
+    if (still.matches) return;
+    // Rows of the water slide a little, more when they are near: reflections break as on a real sea.
+    const top = Math.max(0, Math.floor(py(map.h * 0.68)));
+    let y = top;
+    while (y < canvas.height) {
+      const near = (y - top) / (canvas.height - top);
+      const row = Math.max(1, Math.round((1 + near * 4) * ratio));
+      const slide =
+        (Math.sin(time / 900 + y / (9 * ratio)) + Math.sin(time / 1370 - y / (23 * ratio))) * (0.35 + near * 2.1) * ratio;
+      ctx.drawImage(sea, 0, y, canvas.width, row, slide, y, canvas.width, row);
+      y += row;
     }
-    return points.at(-1);
   };
 
-  const draw = (time) => {
-    const past = Math.min(time - last, 60) || 16;
-    last = time;
-    ctx.clearRect(0, 0, W, H);
-    const bob = still.matches ? 0 : Math.sin(time / 1500) * (g.small ? 1.2 : 2.4);
-    ctx.save();
-    ctx.translate(0, bob);
-    line([[g.mast.x, 0], [g.mast.x, g.mast.y - 6]], white(0.26), 1, [2, 6]);
-    neighbour();
-    const ease = still.matches ? 1 : 1 - Math.exp(-past / 420);
-    for (const [name, box] of boxes) {
-      box.x += (box.tx - box.x) * ease;
-      box.y += (box.ty - box.y) * ease;
-      if (Math.abs(box.ty - box.y) < 1) box.arriving = false;
-      box.glow = still.matches ? box.glow : box.glow * Math.exp(-past / 380);
-      if (box.leaving && box.y < -g.tall + 4) {
-        boxes.delete(name);
-      }
-    }
-    // The crane's cables, behind every container.
-    for (const box of boxes.values())
-      if (box.arriving || box.leaving) {
-        const middle = box.x + g.wide / 2;
-        line([[middle, -10], [middle, box.y - 22]], white(0.5));
-        line([[box.x + 4, box.y], [middle, box.y - 22], [box.x + g.wide - 4, box.y]], white(0.5));
-      }
-    // So are the lights: one that goes to a lower container never crosses the name of the one above.
+  const beam = () => (theme === 'day' ? '255,196,92' : '255,226,178');
+  const star = (x, y, radius, alpha, colour = beam()) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    g.addColorStop(0, `rgba(255,255,255,${alpha})`);
+    g.addColorStop(0.18, `rgba(${colour},${alpha * 0.85})`);
+    g.addColorStop(0.45, `rgba(${colour},${alpha * 0.22})`);
+    g.addColorStop(1, `rgba(${colour},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  };
+
+  /** A request comes down to the mast, where Caddy is, and from there to a container. */
+  const path = (light, box, t) => {
+    const mast = [px(map.beacon[0]), py(map.beacon[1])];
+    if (t < 0.3) return [mast[0], mast[1] * (t / 0.3) ** 1.5];
+    const s = (t - 0.3) / 0.7;
+    let to;
+    if (box) {
+      const [tl, tr, br, bl] = map.slots[box.place];
+      to = [px((tl[0] + tr[0]) / 2), py((tl[1] + tr[1] + br[1] + bl[1]) / 4) - box.up];
+    } else to = [mast[0] + 70 * ratio, py(map.h * 0.86)];
+    const bend = [(mast[0] + to[0]) / 2, Math.min(mast[1], to[1]) - 70 * ratio];
+    const k = s * s * (3 - 2 * s);
+    return [0, 1].map((i) => (1 - k) ** 2 * mast[i] + 2 * k * (1 - k) * bend[i] + k * k * to[i]);
+  };
+
+  const requests = (past) => {
+    let mast = 0;
     for (let i = lights.length - 1; i >= 0; i--) {
       const light = lights[i];
-      light.part += past / (light.name ? 760 : 1100);
+      light.part += past / 1050;
       const box = light.name ? boxes.get(light.name) : null;
-      if (light.part >= 1 || (light.name && !box)) {
+      const lost = light.name && (!box || box.place === null);
+      if (light.part >= 1 || lost) {
         if (box) box.glow = 1;
         lights.splice(i, 1);
         continue;
       }
-      const points = route(box);
-      const eased = light.part < 0.5 ? 2 * light.part ** 2 : 1 - (2 - 2 * light.part) ** 2 / 2;
-      for (let tail = 0; tail < 7; tail++) {
-        const [x, y] = at(points, Math.max(0, eased - tail * 0.014));
-        ctx.beginPath();
-        ctx.arc(x, y, Math.max(0.6, 3.4 - tail * 0.42), 0, Math.PI * 2);
-        ctx.fillStyle = light.name ? white(1 - tail * 0.14) : `rgba(255,99,105,${1 - tail * 0.14})`;
-        ctx.fill();
+      if (light.part > 0.26 && light.part < 0.5) mast = Math.max(mast, 1 - Math.abs(light.part - 0.32) / 0.18);
+      const colour = light.name ? beam() : '255,99,105';
+      for (let tail = 9; tail >= 0; tail--) {
+        const t = light.part - tail * 0.011;
+        if (t <= 0) continue;
+        const [x, y] = path(light, box, t);
+        star(x, y, (tail ? 7 - tail * 0.45 : 13) * ratio, tail ? 0.5 - tail * 0.045 : 1, colour);
       }
     }
-    for (const [name, box] of boxes) {
-      side(box.x, box.y, name, `release ${box.release}`, box.glow, box.leaving ? 0.6 : 1);
+    if (mast > 0) star(px(map.beacon[0]), py(map.beacon[1]), 46 * ratio, mast);
+  };
+
+  const draw = (time) => {
+    const past = still.matches ? 1e6 : Math.min(time - last, 60) || 16;
+    last = time;
+    if (!back) return;
+    water(time);
+    // The row behind first, then the one in front of it.
+    const aboard = [...boxes.values()].filter((box) => box.place !== null).sort((a, b) => b.place - a.place);
+    for (const box of aboard) {
+      const { up, hook, sway } = move(box, past);
+      box.up = up;
+      if (box.step === 'gone') {
+        boxes.delete(box.name);
+        place();
+        continue;
+      }
+      box.look ??= paint(box);
+      const { x, y, plain, lit } = box.look;
+      ctx.drawImage(plain, x + sway, y - up);
+      if (box.glow > 0.01) {
+        ctx.globalAlpha = box.glow * (theme === 'day' ? 0.75 : 1); // by day the lamp shows less
+        ctx.drawImage(lit, x + sway, y - up);
+        ctx.globalAlpha = 1;
+      }
+      if (!still.matches) box.glow *= Math.exp(-past / 520);
+      sprite(ctx, `front${box.place}`);
+      if (hook !== null) sprite(ctx, `rig${box.place}`, sway, -hook);
     }
-    hull();
-    ctx.restore();
-    sea(still.matches ? 0 : time);
+    ctx.drawImage(veil, 0, 0);
+    if (!view.small) {
+      ctx.font = `500 ${12.5 * ratio}px "Geist Mono", ui-monospace, monospace`;
+      ctx.fillStyle = theme === 'day' ? 'rgba(12,20,34,.85)' : 'rgba(242,242,243,.8)';
+      ctx.fillText('Caddy', px(map.beacon[0]) + 14 * ratio, py(map.beacon[1]) + 4 * ratio);
+    }
+    requests(past);
   };
 
   const loop = (time) => {
@@ -281,15 +348,14 @@
     answered(name, release) {
       let box = boxes.get(name);
       if (!box) {
-        box = { release, x: 0, y: -g.tall * 1.4, tx: 0, ty: 0, glow: 0, arriving: true, leaving: false };
+        box = { name, release, place: null, step: 'coming', since: 0, up: 0, glow: 0, leaving: false, look: null };
         boxes.set(name, box);
         place();
-        box.x = box.tx;
-        if (still.matches) box.y = box.ty;
       }
       if (box.leaving) {
         box.leaving = false;
-        place();
+        box.step = 'released';
+        box.since = 0;
       }
       if (still.matches) for (const [other, one] of boxes) one.glow = other === name ? 1 : 0;
       else if (lights.length < 60) lights.push({ name, part: 0 });
@@ -299,19 +365,18 @@
       if (!still.matches) lights.push({ name: null, part: 0 });
       wake();
     },
-    /** Those not heard of any more are lifted off, and the others take their places. */
+    /** Those not heard of any more are lifted off. */
     keep(names) {
-      let changed = false;
       for (const [name, box] of boxes)
         if (!names.has(name) && !box.leaving) {
-          if (still.matches) boxes.delete(name);
+          if (still.matches || box.place === null) boxes.delete(name);
           else {
             box.leaving = true;
-            box.ty = -g.tall * 1.6;
+            box.step = 'hooked';
+            box.since = 0;
           }
-          changed = true;
         }
-      if (changed) place();
+      place();
       wake();
     },
   };
@@ -324,8 +389,12 @@
     visible = entry.isIntersecting;
     if (visible) wake();
   }).observe(canvas);
+  new MutationObserver(show).observe(document.documentElement, { attributeFilter: ['data-theme'] });
   document.addEventListener('visibilitychange', wake);
-  document.fonts.load(mono(20, 500)).then(wake, wake);
-  layout();
-  wake();
+  // The names are painted once: again when their typeface is there.
+  document.fonts.load('600 40px "Geist Mono"').then(() => {
+    for (const box of boxes.values()) box.look = null;
+    wake();
+  });
+  show();
 })();

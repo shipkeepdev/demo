@@ -45,13 +45,17 @@ h1,h2,p,dl,dd,ol,ul{margin:0;padding:0}
 .act{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-top:28px}
 .act .mono{font-size:13.5px;color:#A6A6AC;font-variant-numeric:tabular-nums}
 
-/* The ship fills the first screen, and the words stand on its sky */
-.scene{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);height:calc(100svh - 68px);min-height:680px;max-height:980px}
+/* The scene fills the first screen, and the words stand on its sky. The light theme inverts the page, so
+ * the scene is inverted back. */
+.scene{position:relative;height:max(100svh - 68px,680px,45vw)}
+#ship{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0;transition:opacity 700ms}
+#ship[data-ready]{opacity:1}
+html[data-theme="light"] #ship{filter:invert(1) hue-rotate(180deg)}
 .say{position:relative;z-index:1;padding-top:clamp(20px,5vh,56px)}
 h1{font-size:clamp(34px,5.4vw,76px);font-weight:500;line-height:1.04;letter-spacing:-.045em;text-wrap:balance}
 .who{letter-spacing:-.07em;font-weight:500}
-.say p{margin-top:20px;max-width:58ch;font-size:17px;line-height:1.55;color:#A6A6AC;text-wrap:pretty}
-#ship{display:block;width:100%;height:100%;min-height:0}
+.say p{margin-top:20px;max-width:58ch;font-size:17px;line-height:1.55;color:#D6D6DA;text-wrap:pretty}
+.scene .act .mono{color:#D6D6DA}
 
 h2{font-size:clamp(26px,3vw,40px);font-weight:500;letter-spacing:-.035em;line-height:1.12;text-wrap:balance}
 .wake{padding:34px 0 110px}
@@ -111,7 +115,7 @@ h2{font-size:clamp(26px,3vw,40px);font-weight:500;letter-spacing:-.035em;line-he
 @media (max-width:760px){
 .top,.say,.wake,.manifest,.log,.berth,.end{width:calc(100% - 36px)}
 .top nav a{display:none}
-.scene{min-height:700px}
+.scene{height:max(100svh - 68px,780px)}
 .say p{font-size:16px;margin-top:16px}
 .act{margin-top:20px}
 .ticks{grid-template-columns:repeat(40,minmax(0,1fr))}
