@@ -159,7 +159,14 @@ void main(){
           c.height = canvas.height;
           const to = c.getContext('2d');
           to.imageSmoothingQuality = 'high';
-          to.drawImage(image, at.x * ratio, at.y * ratio, map.w * at.scale * ratio, map.h * at.scale * ratio);
+          const lay = () => to.drawImage(image, at.x * ratio, at.y * ratio, map.w * at.scale * ratio, map.h * at.scale * ratio);
+          // Under the foot of the picture, if it stands above the bottom: the same water, turned over.
+          to.save();
+          to.translate(0, 2 * (at.y + map.h * at.scale) * ratio);
+          to.scale(1, -1);
+          lay();
+          to.restore();
+          lay();
           return c;
         };
         if (flat) flat.drawImage(cut(art.scene), 0, 0);

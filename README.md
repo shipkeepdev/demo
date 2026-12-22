@@ -39,6 +39,6 @@ The type and the theme switch are those of [Shipkeep's landing page](https://git
 
 ## License
 
-[Apache-2.0](LICENSE). Geist and Geist Mono are under the OFL-1.1, and the Tabler Icons under the MIT license: their texts are in `public/fonts`. The MinervaDesk screenshot belongs to MinervaDesk.
+[Apache-2.0](LICENSE). Geist and Geist Mono are under the OFL-1.1, and the Tabler Icons under the MIT license: their texts are in `public/fonts`. The MinervaDesk screenshot belongs to MinervaDesk, and the Enzonic mark to Enzonic.
 
 The ship is our own 3D model, path traced with [three.js](https://threejs.org) and [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) (MIT) under skies from [Poly Haven](https://polyhaven.com) (CC0).

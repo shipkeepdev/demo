@@ -67,7 +67,7 @@ h1{font-size:clamp(40px,5.7vw,80px);font-weight:500;line-height:1.02;letter-spac
 .now{display:grid;gap:3px;font-size:13.5px;font-variant-numeric:tabular-nums}
 .now #tally{color:var(--soft)}
 .wake{position:absolute;inset:auto 0 20px}
-.ticks{display:grid;grid-template-columns:repeat(60,minmax(0,1fr));height:34px}
+.ticks{display:grid;grid-template-columns:repeat(60,minmax(0,1fr));height:34px;margin-bottom:12px}
 .ticks i{justify-self:center;width:5px;border-radius:3px 3px 0 0;background:linear-gradient(180deg,var(--ink),transparent);opacity:.13;transform:scaleY(.3);transform-origin:top;transition:transform 420ms cubic-bezier(.2,.7,.2,1),opacity 420ms}
 .ticks i.current{opacity:.95;transform:none}
 .ticks i.older{opacity:.42;transform:scaleY(.66)}
@@ -79,7 +79,10 @@ h1{font-size:clamp(40px,5.7vw,80px);font-weight:500;line-height:1.02;letter-spac
 .keys i{width:9px;height:9px;background:var(--ink)}
 .keys i.older{opacity:.42}
 .keys i.failure{background:#FF6369}
-.credit{margin-left:auto}
+.credit{position:absolute;right:0;bottom:-6px;display:flex;align-items:center;gap:12px;font-size:14px;color:var(--ink)}
+.credit a{display:inline-flex;align-items:center;gap:8px;padding:6px 16px 6px 9px;border-radius:99px;background:#12140E;color:#FFF;border:1px solid #b2ff0073;font-size:16px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;text-decoration:none;transition:border-color 200ms}
+.credit a:hover{border-color:#B2FF00}
+.credit img{display:block;width:26px;height:26px}
 
 /* The cargo, seen from close. Each block is a container: a coat of paint, then its text, then the ribs,
  * the frame and the dirt laid over both (steel/), so that big words look painted on it. What has to be
@@ -94,6 +97,7 @@ h1{font-size:clamp(40px,5.7vw,80px);font-weight:500;line-height:1.02;letter-spac
 .rust{--paint:var(--rust)}
 .slate{--paint:var(--slate)}
 .blue{--paint:var(--blue)}
+.black{--paint:#14160F}
 .pale{--paint:var(--pale);--ribs:linear-gradient(transparent,transparent);--wash:color-mix(in srgb,var(--pale) 58%,transparent);--dusk:.1;color:#15171C}
 .stub{width:640px}
 .stub:first-child{justify-self:end;--at:-410px}
@@ -109,6 +113,10 @@ h1{font-size:clamp(40px,5.7vw,80px);font-weight:500;line-height:1.02;letter-spac
 .head{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:center;gap:20px 48px;padding:56px 64px 60px}
 .head h2{font-size:clamp(40px,6.4vw,92px);letter-spacing:-.045em}
 .head p{font-size:17px;line-height:1.55;text-wrap:pretty}
+
+.host{padding-block:46px 50px}
+.host h2{display:flex;align-items:center;gap:.22em;font-weight:700;text-transform:uppercase;letter-spacing:-.02em}
+.host h2 img{position:relative;z-index:2;width:1.15em;height:1.15em}
 
 .live{display:flex;gap:7px;min-height:300px}
 .live:empty::before{content:"No container has answered yet";margin:auto;font-size:16px;color:#A9A9B2}
@@ -185,6 +193,13 @@ html[data-theme="light"] .fine{color:#FFF}
 .lamp{position:absolute;left:0;top:0;z-index:3;width:900px;height:900px;margin:-450px 0 0 -450px;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(closest-side,#ffe9c480,#ffdca83d 38%,transparent);mix-blend-mode:soft-light;transition:opacity 500ms;will-change:transform}
 [data-lamp]:hover>.lamp{opacity:1}
 
+@media (max-height:520px) and (min-width:761px){
+.scene{--tall:max(100svh,60vw,480px)}
+.say{padding-top:74px}
+.say p{margin-top:12px;font-size:16px}
+.say .act{margin-top:16px}
+h1{font-size:40px}
+}
 @media (max-width:1080px){
 .file dl{grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 0}
 .file dl>div:nth-child(4){padding-left:0;box-shadow:none}
@@ -196,14 +211,16 @@ html[data-theme="light"] .fine{color:#FFF}
 .scene{--tall:max(100svh,760px)}
 .veil{background:linear-gradient(0deg,rgba(var(--veil),.94),rgba(var(--veil),.66) 64px,transparent 128px),linear-gradient(180deg,rgba(var(--veil),.80),rgba(var(--veil),.55) 45%,transparent 66%)}
 .veil::before{content:none}
-.say{padding-top:96px}
+.say{padding-top:86px}
 .say p{font-size:16.5px;margin-top:16px}
 .say .act{margin-top:22px}
 .ticks{grid-template-columns:repeat(40,minmax(0,1fr));height:26px}
+.ticks{margin-bottom:4px}
 .ticks i:nth-child(-n+20){display:none}
-.wake{bottom:16px}
+.wake{bottom:14px}
 .wh{font-size:13px;gap:3px 18px}
-.keys{order:3;gap:4px 14px}
+.keys{gap:4px 14px}
+.credit{position:static;justify-content:space-between;margin-top:9px}
 .row{grid-template-columns:minmax(0,1fr) calc(100% - 28px) minmax(0,1fr);gap:5px}
 .wall{gap:5px;padding:5px 0}
 .box::after{border-width:16px 22px 18px}

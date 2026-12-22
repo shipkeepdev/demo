@@ -19,7 +19,7 @@ test('serves the page with a strict content policy', async () => {
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-security-policy'), /default-src 'none'/);
   const page = await response.text();
-  assert.match(page, /sponsored by <a href="https:\/\/enzonic\.com" rel="noopener">Enzonic<\/a>/);
+  assert.match(page, /sponsored by <a href="https:\/\/enzonic\.com" rel="noopener"><img src="\/enzonic\.svg"[^>]*>Enzonic<\/a>/);
   // The policy refuses inline code and styles: the page has none.
   assert.doesNotMatch(page, /<style|style="|<script(?![^>]*\ssrc=)|\son[a-z]+="/i);
 });

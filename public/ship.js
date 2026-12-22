@@ -66,7 +66,8 @@
       ? Math.max(W / (map.w * 0.385), (H * 0.86) / map.h)
       : Math.max(W / map.w, H / map.h);
     const x = Math.min(0, Math.max(W - map.w * scale, W / 2 - middle * scale));
-    view = { scale, x, y: H - map.h * scale, small };
+    // The strip under the scene is taller on a phone: the ship stands above it.
+    view = { scale, x, y: H - map.h * scale - (small ? 34 : 0), small };
     prepare();
   };
 
