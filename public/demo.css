@@ -124,11 +124,12 @@ h1{font-size:clamp(40px,5.7vw,80px);font-weight:500;line-height:1.02;letter-spac
 .live li:nth-child(2n){--at:-560px}
 .live li:nth-child(3n){--at:-300px}
 .live li.gone{flex-grow:.001;opacity:0;transform:translateY(-46%)}
-.live .name{display:block;width:fit-content;font-size:clamp(24px,11.6cqi,60px);font-weight:600;letter-spacing:-.05em;line-height:1;white-space:nowrap}
+.live .name{display:block;width:fit-content;font-size:clamp(24px,10.6cqi,56px);font-weight:600;letter-spacing:-.05em;line-height:1;white-space:nowrap}
 .live .rel{display:block;width:fit-content;margin-top:.5em;font-size:clamp(16px,5.4cqi,27px);font-weight:600;letter-spacing:-.03em}
-.live .tag{position:absolute;right:40px;top:34px;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:5px 11px 5px 9px;border-radius:99px;background:#FFF;color:#1B0906}
-.live .tag::before{content:"";width:8px;height:8px;border-radius:9px;background:#1F9D55}
-.live .older .tag::before{background:#B07A16}
+.live .tag{position:absolute;right:40px;top:34px;display:inline-flex;align-items:center;gap:9px;font-size:14px;font-weight:600;padding:5px 14px 5px 8px;border-radius:7px;background:#07120C;color:#FFF;box-shadow:0 0 0 1px #ffffff2e,0 2px 10px #0006}
+.live .tag canvas{display:block;width:84px;height:26px;color:#3DF08A}
+.live .older .tag canvas{color:#FFB83D}
+.live .silent .tag canvas{color:#FF6369}
 .live dl{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:12px 20px;font-size:14px;font-variant-numeric:tabular-nums}
 .live dl div{min-width:0}
 .live dt{font-size:13px;font-weight:500}
@@ -136,8 +137,8 @@ h1{font-size:clamp(40px,5.7vw,80px);font-weight:500;line-height:1.02;letter-spac
 .live .gauge{grid-column:1/-1;height:6px;background:#00000052;overflow:hidden}
 .live .gauge i{display:block;height:100%;background:#FFF;transform-origin:left;transition:transform 600ms cubic-bezier(.2,.7,.2,1)}
 .live .flash{position:absolute;inset:0;z-index:1;opacity:0;pointer-events:none;background:radial-gradient(90% 130% at 50% 0,#ffd9b0b8,#ff9a7a4d 55%,transparent)}
-.live .tag{right:36px}
-@container (max-width:440px){.live .name{margin-top:38px}.live .of{display:none}.live dl{column-gap:12px}.live .tag{right:auto;left:42px;top:38px}}
+.live .tag{right:32px}
+@container (max-width:440px){.live .name{margin-top:48px}.live .of{display:none}.live dl{column-gap:12px}.live .tag{right:auto;left:42px;top:38px}}
 .live li.older{--paint:color-mix(in srgb,var(--coral) 62%,#4A3B37)}
 
 /* A refrigerated container has flat sides: the file is on that one, a panel for each line. */

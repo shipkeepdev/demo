@@ -57,6 +57,85 @@
     return el;
   };
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // A heart monitor for each container. It is not decoration: each beat is an answer of that container,
+  // and the line goes flat when it stops answering.
+  const BEAT = [0.06, 0.13, 0.16, 0.12, 0.04, 0, -0.14, 0.55, 1, 0.3, -0.42, -0.12, 0, 0.02, 0.08, 0.17, 0.24, 0.22, 0.12, 0.03];
+  const TRACE = { width: 84, height: 26, speed: 27 }; // CSS pixels, and pixels a second
+  const monitors = new Set();
+  const monitor = () => {
+    const canvas = document.createElement('canvas');
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = TRACE.width * ratio;
+    canvas.height = TRACE.height * ratio;
+    canvas.setAttribute('aria-hidden', 'true');
+    const line = new Array(TRACE.width).fill(0);
+    const next = []; // what the line still has to draw
+    const draw = () => {
+      const c = canvas.getContext('2d');
+      c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      c.clearRect(0, 0, TRACE.width, TRACE.height);
+      const colour = getComputedStyle(canvas).color;
+      const y = (value) => 17.5 - value * 13;
+      const end = TRACE.width - 5;
+      c.lineJoin = 'round';
+      c.lineWidth = 1.8;
+      const fade = c.createLinearGradient(0, 0, end, 0);
+      fade.addColorStop(0, 'transparent');
+      fade.addColorStop(0.35, colour);
+      c.strokeStyle = fade;
+      c.beginPath();
+      for (let x = 0; x <= end; x++) c.lineTo(x, y(line[line.length - 1 - end + x]));
+      c.stroke();
+      c.fillStyle = colour;
+      c.shadowColor = colour;
+      c.shadowBlur = 6 * ratio;
+      c.beginPath();
+      c.arc(end, y(line.at(-1)), 2.2, 0, 7);
+      c.fill();
+      c.shadowBlur = 0;
+    };
+    const one = {
+      canvas,
+      draw,
+      beat() {
+        if (calm.matches) line.splice(30, BEAT.length, ...BEAT);
+        else if (next.length < BEAT.length * 3) next.push(...BEAT, 0, 0, 0, 0);
+        if (calm.matches) draw();
+      },
+      advance(steps) {
+        for (let i = 0; i < steps; i++) {
+          line.push(next.shift() ?? 0);
+          line.shift();
+        }
+        draw();
+      },
+    };
+    monitors.add(one);
+    return one;
+  };
+  let watched = false; // the containers are on the screen
+  let beating = 0;
+  let drawn = 0;
+  const pulse = (time) => {
+    beating = 0;
+    if (!watched || document.hidden || calm.matches) return;
+    beating = requestAnimationFrame(pulse);
+    const steps = Math.floor(((time - drawn) * TRACE.speed) / 1000);
+    if (steps < 1) return;
+    // After a pause, the line goes on from where it was.
+    drawn = steps > 20 ? time : drawn + (steps * 1000) / TRACE.speed;
+    for (const one of monitors) one.advance(Math.min(steps, 20));
+  };
+  const watch = () => {
+    if (!beating) beating = requestAnimationFrame(pulse);
+  };
+  new IntersectionObserver(([entry]) => {
+    watched = entry.isIntersecting;
+    watch();
+  }).observe($('#rows'));
+  document.addEventListener('visibilitychange', watch);
+
   const rows = new Map(); // container name -> what its block on the page is made of
   /** A container on the page: its name painted large, and its figures as the weights are on a real one. */
   const load = (name) => {
@@ -75,7 +154,9 @@
     const title = make('span', 'name mono', name);
     title.dataset.paint = name;
     const release = make('span', 'rel mono');
-    const tag = make('span', 'tag');
+    const heart = monitor();
+    const state = make('span');
+    const tag = make('span', 'tag', heart.canvas, state);
     const flash = make('span', 'flash');
     flash.setAttribute('aria-hidden', 'true');
     const el = make(
@@ -86,16 +167,18 @@
       tag,
       make('dl', '', up.line, served.line, memory.line, gauge),
     );
-    return { el, release, tag, flash, needle, up: up.value, served: served.value, used };
+    return { el, release, state, heart, flash, needle, up: up.value, served: served.value, used };
   };
   const say = (el, text) => {
     if (el.textContent !== text) el.textContent = text;
   };
   const showRows = (seen, newest) => {
     const list = $('#rows');
+    const silent = track.length > 1 && track.slice(-2).every((value) => value === null);
     for (const [name, row] of rows)
       if (!containers.has(name)) {
         rows.delete(name);
+        monitors.delete(row.heart);
         row.el.classList.add('gone');
         setTimeout(() => row.el.remove(), calm.matches ? 0 : 720);
       }
@@ -105,14 +188,15 @@
         row = load(status.instance);
         rows.set(status.instance, row);
         list.append(row.el);
+        row.heart.draw();
         row.el.getBoundingClientRect(); // so that it comes in from its first state
       }
       const current = status.release.number === newest.number;
       const used = Math.round(status.memoryBytes / 2 ** 20);
-      row.el.className = `box coral${current ? '' : ' older'}`;
+      row.el.className = `box coral${current ? '' : ' older'}${silent ? ' silent' : ''}`;
       say(row.release, `release ${status.release.number}`);
       row.release.dataset.paint = row.release.textContent;
-      say(row.tag, current ? 'Live' : 'Leaving');
+      say(row.state, silent ? 'Lost' : current ? 'Live' : 'Leaving');
       say(row.up, duration(status.uptimeSeconds));
       say(row.served, count(status.served));
       say(row.used, String(used));
@@ -163,6 +247,7 @@
       track.push(status.release.number);
       write('#who', `${status.instance} answered in ${Math.round(performance.now() - start)} ms`);
       window.ship.answered(status.instance, status.release.number);
+      rows.get(status.instance)?.heart.beat();
       if (!calm.matches) rows.get(status.instance)?.flash.animate([{ opacity: 0.9 }, { opacity: 0 }], 650);
     } catch {
       failed += 1;

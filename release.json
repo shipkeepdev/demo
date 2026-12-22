@@ -2,6 +2,7 @@
   "log": [
     { "number": 1, "title": "The live demo page", "date": "2026-12-21" },
     { "number": 2, "title": "Deployed by a push to main", "date": "2026-12-21" },
-    { "number": 3, "title": "The ship and its cargo", "date": "2026-12-22" }
+    { "number": 3, "title": "The ship and its cargo", "date": "2026-12-22" },
+    { "number": 4, "title": "A heartbeat for each container", "date": "2026-12-22" }
   ]
 }
