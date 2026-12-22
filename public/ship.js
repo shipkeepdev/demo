@@ -1,11 +1,14 @@
-// The scene: a ship, which is the server, and on its deck one container for each of the app's that
+// The cargo: on the deck of a ship, which is the server, one container for each of the app's that
 // answered lately. The ship is our own 3D model, rendered to pictures once (ship/): the sea and the ship,
-// then every live container, unpainted, lit and hanging from the crane. This file puts them together,
-// paints the names, and moves the cargo. window.ship takes what demo.js learnt; nothing here asks the
-// app anything.
+// then every live container, unpainted, lit and hanging from the crane. This file puts the cargo on the
+// deck, paints the names and moves it; sea.js moves the rest. window.ship takes what demo.js learnt;
+// nothing here asks the app anything.
 (() => {
   const map = window.shipMap; // where everything is in the pictures, in their pixels
   const canvas = document.getElementById('ship');
+  const stage = document.getElementById('view'); // the sea and the cargo together
+  const words = document.getElementById('say');
+  const sea = window.seaScene(document.getElementById('sea'), map);
   const ctx = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const PLACES = [1, 0, 3, 2]; // the order in which the four places are taken
@@ -19,10 +22,12 @@
   let W = 0;
   let H = 0;
   let view = { scale: 1, x: 0, y: 0, small: false };
-  let back; // the sea and the ship at the size of this window
-  let sea; // the water alone
-  let veil; // what fades the scene into the page, and keeps the words readable
   let last = 0;
+  let sailed = -1e9; // when the sea was last drawn
+  let dirty = true; // the cargo must be drawn again
+  let moving = false; // something on the deck moves
+  const look = { x: 0, y: 0 }; // where the pointer looks, and where the scene is on its way there
+  const aim = { x: 0, y: 0 };
   let visible = true;
   let frame = 0;
 
@@ -47,8 +52,8 @@
 
   const layout = () => {
     ratio = Math.min(devicePixelRatio || 1, 2);
-    W = canvas.clientWidth;
-    H = canvas.clientHeight;
+    W = stage.clientWidth;
+    H = stage.clientHeight;
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
     const small = W < 760;
@@ -68,60 +73,24 @@
   const prepare = () => {
     const art = pictures[theme];
     if (!art || !W) return;
-    back = surface(canvas.width, canvas.height);
-    const b = back.getContext('2d');
-    b.imageSmoothingQuality = 'high';
-    b.drawImage(art.scene, px(0), py(0), size(map.w), size(map.h));
-    sea = surface(canvas.width, canvas.height);
-    const s = sea.getContext('2d');
-    s.drawImage(art.water, px(0), py(0), size(map.w), size(map.h));
-    s.globalCompositeOperation = 'source-in';
-    s.drawImage(back, 0, 0);
-    veil = surface(canvas.width, canvas.height);
-    const v = veil.getContext('2d');
-    const page = theme === 'day' ? '255,255,255' : '0,0,0';
-    const fade = (from, to, stops) => {
-      const g = v.createLinearGradient(0, from * ratio, 0, to * ratio);
-      for (const [at, alpha] of stops) g.addColorStop(at, `rgba(${page},${alpha})`);
-      v.fillStyle = g;
-      v.fillRect(0, Math.min(from, to) * ratio, canvas.width, Math.abs(to - from) * ratio);
-    };
-    // The top belongs to the page; the words darken only the sky behind them.
-    const top = Math.max(0, view.y);
-    v.fillStyle = `rgb(${page})`;
-    v.fillRect(0, 0, canvas.width, top * ratio);
-    if (view.small) fade(top, H * 0.62, [[0, 1], [0.2, 0.86], [0.55, 0.62], [0.8, 0.3], [1, 0]]);
-    else {
-      fade(0, Math.min(H * 0.42, 340), [[0, 1], [0.16, 0.86], [0.45, 0.5], [0.75, 0.16], [1, 0]]);
-      const words = surface(canvas.width, canvas.height);
-      const w = words.getContext('2d');
-      const across = w.createLinearGradient(0, 0, canvas.width * 0.72, 0);
-      for (const [at, alpha] of [[0, 0.66], [0.55, 0.5], [1, 0]]) across.addColorStop(at, `rgba(${page},${alpha})`);
-      w.fillStyle = across;
-      w.fillRect(0, 0, canvas.width, canvas.height);
-      w.globalCompositeOperation = 'destination-in';
-      const down = w.createLinearGradient(0, 0, 0, Math.min(H * 0.6, 500) * ratio);
-      for (const [at, alpha] of [[0, 1], [0.68, 0.9], [1, 0]]) down.addColorStop(at, `rgba(0,0,0,${alpha})`);
-      w.fillStyle = down;
-      w.fillRect(0, 0, canvas.width, canvas.height);
-      v.drawImage(words, 0, 0);
-    }
-    fade(H, H - Math.min(110, H * 0.13), [[0, 1], [0.25, 0.8], [1, 0]]);
+    sea.prepare(art, view, W, H);
     for (const box of boxes.values()) box.look = null;
+    dirty = true;
+    sailed = -1e9;
   };
 
   const show = async () => {
     const name = wanted();
     theme = name;
     if (!pictures[name]) {
-      const [scene, cargo, water] = await Promise.all(
-        [`ship/${name}.webp`, `ship/${name}-cargo.webp`, 'ship/water.webp'].map(load),
+      const [scene, cargo, sky, outline] = await Promise.all(
+        [`ship/${name}.webp`, `ship/${name}-cargo.webp`, `ship/${name}-sky.webp`, 'ship/outline.webp'].map(load),
       );
-      pictures[name] = { scene, cargo, water };
+      pictures[name] = { scene, cargo, sky, outline };
     }
     if (theme !== name) return;
     prepare();
-    canvas.dataset.ready = '';
+    stage.dataset.ready = '';
     wake();
   };
 
@@ -232,21 +201,17 @@
     return { up, hook, sway };
   };
 
-  const water = (time) => {
-    ctx.drawImage(back, 0, 0);
-    if (still.matches) return;
-    // Rows of the water slide a little, more when they are near: reflections break as on a real sea.
-    const top = Math.max(0, Math.floor(py(map.h * 0.68)));
-    let y = top;
-    while (y < canvas.height) {
-      const near = (y - top) / (canvas.height - top);
-      const row = Math.max(1, Math.round((1 + near * 4) * ratio));
-      const slide =
-        (Math.sin(time / 900 + y / (9 * ratio)) + Math.sin(time / 1370 - y / (23 * ratio))) * (0.35 + near * 2.1) * ratio;
-      ctx.drawImage(sea, 0, y, canvas.width, row, slide, y, canvas.width, row);
-      y += row;
-    }
+  /** How the ship lies on the water now, in the window's pixels: a little up and down, a little lean. */
+  const bobbing = (time) => {
+    if (still.matches || !sea.moves) return { x: 0, y: 0, turn: 0 };
+    const t = time / 1000;
+    return {
+      x: Math.sin(t * 0.31) * 2.2 * view.scale,
+      y: (Math.sin(t * 0.72) * 2.6 + Math.sin(t * 1.13 + 1) * 1.1) * view.scale,
+      turn: Math.sin(t * 0.53) * 0.0016,
+    };
   };
+  const pivot = () => ({ x: 1250 * view.scale + view.x, y: 1440 * view.scale + view.y });
 
   const beam = () => (theme === 'day' ? '255,196,92' : '255,226,178');
   const star = (x, y, radius, alpha, colour = beam()) => {
@@ -298,11 +263,9 @@
     if (mast > 0) star(px(map.beacon[0]), py(map.beacon[1]), 46 * ratio, mast);
   };
 
-  const draw = (time) => {
-    const past = still.matches ? 1e6 : Math.min(time - last, 60) || 16;
-    last = time;
-    if (!back) return;
-    water(time);
+  const cargo = (past) => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    moving = false;
     // The row behind first, then the one in front of it.
     const aboard = [...boxes.values()].filter((box) => box.place !== null).sort((a, b) => b.place - a.place);
     for (const box of aboard) {
@@ -311,6 +274,7 @@
       if (box.step === 'gone') {
         boxes.delete(box.name);
         place();
+        moving = true;
         continue;
       }
       box.look ??= paint(box);
@@ -321,25 +285,62 @@
         ctx.drawImage(lit, x + sway, y - up);
         ctx.globalAlpha = 1;
       }
-      if (!still.matches) box.glow *= Math.exp(-past / 520);
+      if (box.step !== 'aboard' || box.glow > 0.01) moving = true;
+      if (!still.matches) box.glow = box.glow > 0.01 ? box.glow * Math.exp(-past / 520) : 0;
       sprite(ctx, `front${box.place}`);
       if (hook !== null) sprite(ctx, `rig${box.place}`, sway, -hook);
     }
-    ctx.drawImage(veil, 0, 0);
     if (!view.small) {
       ctx.font = `500 ${12.5 * ratio}px "Geist Mono", ui-monospace, monospace`;
-      ctx.fillStyle = theme === 'day' ? 'rgba(12,20,34,.85)' : 'rgba(242,242,243,.8)';
+      ctx.fillStyle = theme === 'day' ? 'rgba(12,20,34,.85)' : 'rgba(242,242,243,.85)';
       ctx.fillText('Caddy', px(map.beacon[0]) + 14 * ratio, py(map.beacon[1]) + 4 * ratio);
     }
+    if (lights.length) moving = true;
     requests(past);
   };
 
+  /** Scrolling goes closer to the cargo, which is what comes next. */
+  const approach = () => {
+    const gone = still.matches ? 0 : Math.min(1, Math.max(0, scrollY / H));
+    const { x, y } = pivot();
+    stage.style.transformOrigin = `${Math.round(x)}px ${Math.round(y - 330 * view.scale)}px`;
+    stage.style.transform = gone ? `scale(${(1 + gone * 0.16).toFixed(4)})` : '';
+    words.style.transform = gone ? `translateY(${(-gone * 90).toFixed(1)}px)` : '';
+    words.style.opacity = gone ? String(Math.max(0, 1 - gone * 1.7).toFixed(3)) : '';
+  };
+
+  const draw = (time) => {
+    const past = still.matches ? 1e6 : Math.min(time - last, 60) || 16;
+    last = time;
+    if (!pictures[theme] || !W) return;
+    if (dirty || moving) {
+      dirty = false;
+      cargo(past);
+    }
+    // The sea is slow: thirty times a second is enough while nothing crosses it.
+    if (!moving && time - sailed < 30) return;
+    sailed = time;
+    for (const axis of ['x', 'y']) look[axis] += (aim[axis] - look[axis]) * 0.05;
+    const bob = bobbing(time);
+    const turning = pivot();
+    const lit = [0, 0, 0, 0];
+    for (const box of boxes.values()) if (box.place !== null && !box.up) lit[box.place] = box.glow;
+    const spot = map.slots.map(([tl, tr]) => (tl[0] + tr[0]) / 2);
+    sea.draw({ time: still.matches ? 20 : (time / 1000) % 5200, bob, look, lit, spot, pivot: turning });
+    canvas.style.transformOrigin = `${turning.x}px ${turning.y}px`;
+    canvas.style.transform = `translate(${bob.x.toFixed(2)}px,${bob.y.toFixed(2)}px) rotate(${bob.turn.toFixed(5)}rad)`;
+    approach();
+  };
+
+  // The next section slides over the scene: once it covers it, nothing here needs drawing.
+  const covered = () => scrollY > H;
   const loop = (time) => {
     frame = 0;
     draw(time);
-    if (visible && !still.matches && !document.hidden) frame = requestAnimationFrame(loop);
+    if (visible && !covered() && !still.matches && !document.hidden) frame = requestAnimationFrame(loop);
   };
   const wake = () => {
+    dirty = true;
     if (!frame && W) frame = requestAnimationFrame(loop);
   };
 
@@ -384,11 +385,27 @@
   new ResizeObserver(() => {
     layout();
     wake();
-  }).observe(canvas);
+  }).observe(stage);
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     if (visible) wake();
-  }).observe(canvas);
+  }).observe(stage);
+  addEventListener(
+    'scroll',
+    () => {
+      if (!covered()) wake();
+    },
+    { passive: true },
+  );
+  if (matchMedia('(hover: hover)').matches)
+    addEventListener(
+      'pointermove',
+      (event) => {
+        aim.x = (event.clientX / innerWidth) * 2 - 1;
+        aim.y = (event.clientY / innerHeight) * 2 - 1;
+      },
+      { passive: true },
+    );
   new MutationObserver(show).observe(document.documentElement, { attributeFilter: ['data-theme'] });
   document.addEventListener('visibilitychange', wake);
   // The names are painted once: again when their typeface is there.
@@ -396,5 +413,6 @@
     for (const box of boxes.values()) box.look = null;
     wake();
   });
+  layout();
   show();
 })();

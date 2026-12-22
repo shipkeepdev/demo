@@ -38,6 +38,8 @@ test('serves every file the page and its styles ask for', async () => {
   const asked = [...page.matchAll(/(?:href|src)="(\/[^"#]*)"/g)].map(([, path]) => path);
   for (const [, path] of (await (await fetch(`${base}/demo.css`)).text()).matchAll(/url\((\/[^)]+)\)/g))
     asked.push(path);
+  // The scene's pictures are asked by its script.
+  asked.push('/ship/outline.webp', ...['dusk', 'day'].flatMap((theme) => ['', '-cargo', '-sky'].map((part) => `/ship/${theme}${part}.webp`)));
   assert.ok(asked.length > 10);
   for (const path of new Set(asked)) assert.equal((await fetch(base + path)).status, 200, path);
 });

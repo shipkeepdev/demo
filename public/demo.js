@@ -3,7 +3,7 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
 
-  // Theme: the light theme inverts the page, as on Shipkeep's landing page.
+  // Theme: dusk or day.
   const theme = $('[data-theme-toggle]');
   const isLight = () => document.documentElement.getAttribute('data-theme') === 'light';
   const showTheme = () => {
@@ -50,38 +50,74 @@
     if (el.textContent !== text) el.textContent = text;
   };
 
-  const rows = new Map(); // name -> its row, kept so that only its figures change
+  const make = (tag, className, ...children) => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    el.append(...children);
+    return el;
+  };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const rows = new Map(); // container name -> what its block on the page is made of
+  /** A container on the page: its name painted large, and its figures as the weights are on a real one. */
+  const load = (name) => {
+    const figure = (label) => {
+      const value = make('dd', 'mono');
+      return { value, line: make('div', '', make('dt', '', label), value) };
+    };
+    const up = figure('Up for');
+    const served = figure('Requests');
+    const memory = figure('Memory');
+    const used = make('span');
+    memory.value.append(used, make('span', 'of', ` of ${MEMORY}`), ' MiB');
+    const needle = make('i');
+    const gauge = make('div', 'gauge', needle);
+    gauge.setAttribute('aria-hidden', 'true');
+    const title = make('span', 'name mono', name);
+    title.dataset.paint = name;
+    const release = make('span', 'rel mono');
+    const tag = make('span', 'tag');
+    const flash = make('span', 'flash');
+    flash.setAttribute('aria-hidden', 'true');
+    const el = make(
+      'li',
+      'gone',
+      flash,
+      make('div', '', title, release),
+      tag,
+      make('dl', '', up.line, served.line, memory.line, gauge),
+    );
+    return { el, release, tag, flash, needle, up: up.value, served: served.value, used };
+  };
+  const say = (el, text) => {
+    if (el.textContent !== text) el.textContent = text;
+  };
   const showRows = (seen, newest) => {
     const list = $('#rows');
     for (const [name, row] of rows)
       if (!containers.has(name)) {
-        row.remove();
         rows.delete(name);
+        row.el.classList.add('gone');
+        setTimeout(() => row.el.remove(), calm.matches ? 0 : 720);
       }
-    seen.forEach(({ status }, i) => {
+    for (const { status } of seen) {
       let row = rows.get(status.instance);
       if (!row) {
-        row = document.createElement('li');
-        for (const name of ['mono', '', 'm', 'm', '']) {
-          const cell = document.createElement('span');
-          cell.className = name;
-          row.append(cell);
-        }
+        row = load(status.instance);
         rows.set(status.instance, row);
+        list.append(row.el);
+        row.el.getBoundingClientRect(); // so that it comes in from its first state
       }
       const current = status.release.number === newest.number;
-      row.className = current ? 'current' : 'older';
-      [
-        status.instance,
-        `release ${status.release.number}`,
-        `up ${duration(status.uptimeSeconds)}`,
-        `${count(status.served)} served`,
-        current ? 'Live' : 'Leaving',
-      ].forEach((value, cell) => {
-        if (row.children[cell].textContent !== value) row.children[cell].textContent = value;
-      });
-      if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
-    });
+      const used = Math.round(status.memoryBytes / 2 ** 20);
+      row.el.className = `box coral${current ? '' : ' older'}`;
+      say(row.release, `release ${status.release.number}`);
+      row.release.dataset.paint = row.release.textContent;
+      say(row.tag, current ? 'Live' : 'Leaving');
+      say(row.up, duration(status.uptimeSeconds));
+      say(row.served, count(status.served));
+      say(row.used, String(used));
+      row.needle.style.transform = `scaleX(${Math.min(1, used / MEMORY)})`;
+    }
   };
 
   const draw = () => {
@@ -109,14 +145,14 @@
     // Always the same container, so that the figure does not jump between two.
     const { status } = seen[0];
     const used = Math.round(status.memoryBytes / 2 ** 20);
-    write('#m-memory', `${used} of ${MEMORY} MiB used by ${status.instance}`);
-    $('#m-gauge').style.width = `${Math.min(100, (used / MEMORY) * 100)}%`;
+    write('#m-memory', `${used} of ${MEMORY} MiB used`);
     showRows(seen, newest);
   };
 
   const get = (path) => fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT) });
   const ask = async () => {
     sent += 1;
+    const start = performance.now();
     try {
       const response = await get('/api/status');
       if (!response.ok) throw new Error(String(response.status));
@@ -125,11 +161,13 @@
       const known = containers.get(status.instance);
       containers.set(status.instance, { status, at, started: known?.started ?? at - status.uptimeSeconds * 1000 });
       track.push(status.release.number);
-      write('#who', status.instance);
+      write('#who', `${status.instance} answered in ${Math.round(performance.now() - start)} ms`);
       window.ship.answered(status.instance, status.release.number);
+      if (!calm.matches) rows.get(status.instance)?.flash.animate([{ opacity: 0.9 }, { opacity: 0 }], 650);
     } catch {
       failed += 1;
       track.push(null);
+      write('#who', 'No answer to the last request');
       window.ship.failed();
     }
     if (track.length > TICKS) track.shift();
@@ -168,7 +206,7 @@
       try {
         const start = performance.now();
         const { status } = await get('/health');
-        write('#m-health', `Answered ${status} in ${Math.round(performance.now() - start)} ms`);
+        write('#m-health', `Answered ${status} in ${Math.round(performance.now() - start)}\u00a0ms`);
       } catch {
         write('#m-health', 'No answer just now');
       }
@@ -184,7 +222,7 @@
         const item = document.createElement('li');
         const mark = document.createElement('span');
         mark.className = 'mono';
-        mark.textContent = `#${number}`;
+        mark.textContent = number;
         const name = document.createElement('span');
         name.textContent = title;
         const when = document.createElement('time');
@@ -195,4 +233,20 @@
       }
     })
     .catch(() => $('.log').remove());
+
+  // A lamp follows the pointer over the steel.
+  if (matchMedia('(hover: hover)').matches)
+    for (const steel of document.querySelectorAll('[data-lamp]')) {
+      const lamp = make('i', 'lamp');
+      lamp.setAttribute('aria-hidden', 'true');
+      steel.append(lamp);
+      steel.addEventListener(
+        'pointermove',
+        ({ clientX, clientY }) => {
+          const { left, top } = steel.getBoundingClientRect();
+          lamp.style.transform = `translate(${clientX - left}px,${clientY - top}px)`;
+        },
+        { passive: true },
+      );
+    }
 })();

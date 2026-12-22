@@ -1,6 +1,6 @@
 # Shipkeep live demo
 
-The page at [demo.shipkeep.dev](https://demo.shipkeep.dev): a small Node.js app that [Shipkeep](https://shipkeep.dev) deploys from this repository. Its containers are the cargo of a ship: each has its real name painted on, a light goes to the one that answers each request, and a crane changes the cargo when a release replaces the one before.
+The page at [demo.shipkeep.dev](https://demo.shipkeep.dev): a small Node.js app that [Shipkeep](https://shipkeep.dev) deploys from this repository. Its containers are the cargo of a ship: each has its real name painted on, a light goes to the one that answers each request, and a crane changes the cargo when a release replaces the one before. The rest of the page goes down the ship: the containers seen from close, the hull with the log of releases, then the water.
 
 The server behind it is sponsored by [Enzonic](https://enzonic.com).
 
@@ -27,13 +27,15 @@ npm test
 | File | What it is |
 | --- | --- |
 | `server.js` | The server: the files of `public/`, `/health`, `/api/status` and `/api/log` |
-| `public/ship.js` | The scene: it puts the pictures together, paints the names and moves the cargo |
+| `public/ship.js` | The cargo: it puts the live containers on the deck, paints their names and moves them |
+| `public/sea.js` | The clouds, the sea and the ship on it, in WebGL. Without it, the picture stays still |
 | `public/ship/` | The pictures of the ship, at dusk and by day, and `map.js`, which says where everything is in them |
+| `public/steel/` | The ribs, the frame, the dirt and the hull plates laid over the paint of each section |
 | `public/demo.js`, `public/demo.css` | What the page asks the app, and its styles |
 | `public/index.html` | The page |
 | `release.json` | The log of releases: its last line is this one |
 
-The colours, the type and the theme are those of [Shipkeep's landing page](https://github.com/shipkeepdev/shipkeep/tree/main/apps/landing).
+The type and the theme switch are those of [Shipkeep's landing page](https://github.com/shipkeepdev/shipkeep/tree/main/apps/landing).
 
 ## License
 

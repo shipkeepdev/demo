@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shipkeep live demo | See which container answers you</title>
 <meta name="description" content="A real app, deployed from Git by Shipkeep on one server. Send it requests, see which container answers, and watch a release replace the one before.">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0B0C12">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://demo.shipkeep.dev/">
 <meta property="og:title" content="Shipkeep live demo">
@@ -22,58 +22,84 @@
 <link rel="stylesheet" href="/demo.css">
 <script src="/theme.js"></script>
 <script src="/ship/map.js" defer></script>
+<script src="/sea.js" defer></script>
 <script src="/ship.js" defer></script>
 <script src="/demo.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#manifest">Skip the live drawing</a>
+<a class="skip" href="#deck">Skip the live drawing</a>
 <header class="top">
-  <a class="brand" href="https://shipkeep.dev" aria-label="Shipkeep"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M5 21 L16 10 L27 21" fill="none" stroke="#F2F2F3" stroke-width="4.2" stroke-linecap="square"/><path d="M5 29 L16 18 L27 29" fill="none" stroke="#F2F2F3" stroke-width="4.2" stroke-linecap="square" opacity="0.45"/></svg><span>Shipkeep</span></a>
+  <a class="brand" href="https://shipkeep.dev" aria-label="Shipkeep"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M5 21 L16 10 L27 21" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="square"/><path d="M5 29 L16 18 L27 29" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="square" opacity="0.45"/></svg><span>Shipkeep</span></a>
   <nav aria-label="Navigation"><a href="https://github.com/shipkeepdev/demo" rel="noopener">This page’s code</a><a href="https://docs.shipkeep.dev/start/install/">Install Shipkeep</a><button type="button" class="ib" data-theme-toggle aria-label="Light mode" title="Light mode"><i class="ti ti-sun" aria-hidden="true"></i></button></nav>
 </header>
 
 <main>
 <section class="scene" aria-labelledby="title">
-  <div class="say">
-    <h1 id="title"><span class="who mono" id="who" aria-hidden="true">A container</span><span class="vh">A container</span> just answered you.</h1>
-    <p>The ship is our server, sponsored by <a href="https://enzonic.com" rel="noopener">Enzonic</a>. Its cargo is the app you are reading, in the containers that run it now. Shipkeep loads new ones at each push, and the page keeps answering.</p>
-    <div class="act"><button type="button" class="btn" id="burst">Send 24 requests</button><span class="mono" id="tally">connecting</span></div>
+  <div class="view" id="view"><canvas id="sea" aria-hidden="true"></canvas><canvas id="ship" role="img" aria-label="A cargo ship. Each red container on its deck is one of the app’s, with its name. A light travels to the one that answers each request."></canvas></div>
+  <div class="veil" aria-hidden="true"></div>
+  <div class="say" id="say">
+    <h1 id="title">This page runs on Shipkeep.</h1>
+    <p>The ship is one server. The red containers on its deck run the page you are reading. Send them requests, and see which one answers.</p>
+    <div class="act"><button type="button" class="btn" id="burst">Send 24 requests</button><div class="now mono"><span id="who" aria-hidden="true">Asking the ship</span><span id="tally">connecting</span></div></div>
   </div>
-  <canvas id="ship" role="img" aria-label="A cargo ship. Each container on its deck is one of the app’s, with its name. A light travels to the one that answers each request."></canvas>
+  <div class="wake" aria-labelledby="wake-t" role="group">
+    <div class="ticks" id="ticks" role="img" aria-label="The last requests of this tab, oldest first"></div>
+    <div class="wh"><h2 id="wake-t">Your last 60 requests</h2><p class="keys"><span><i class="current"></i>newest release</span><span><i class="older"></i>release before</span><span><i class="failure"></i>failed</span></p><p class="credit">Server sponsored by <a href="https://enzonic.com" rel="noopener">Enzonic</a></p></div>
+  </div>
 </section>
 
-<section class="wake" aria-labelledby="wake-t">
-  <div class="wh"><h2 id="wake-t">Your last 60 requests</h2><p class="keys"><span><i class="current"></i>newest release</span><span><i class="older"></i>release before</span><span><i class="failure"></i>failed</span></p></div>
-  <div class="ticks" id="ticks" role="img" aria-label="The last requests of this tab, oldest first"></div>
-  <ul class="rows" id="rows" aria-label="Containers answering"></ul>
-</section>
+<div class="wall" id="deck" data-lamp>
+  <section class="row" aria-labelledby="deck-t">
+    <div class="box rust stub" aria-hidden="true"></div>
+    <div class="box grey head"><h2 id="deck-t" data-paint="On deck now">On deck now</h2><p>These containers answered you in the last 20 seconds. At each push, Shipkeep loads new ones, moves the traffic to them, then lifts the old ones off.</p></div>
+    <div class="box slate stub" aria-hidden="true"></div>
+  </section>
 
-<section class="manifest" id="manifest" aria-labelledby="man-t">
-  <div class="intro"><h2 id="man-t">What the file asks, and what is true right now.</h2><p>On the left, the <code>shipkeep.yml</code> of this page. On the right, your browser checks each line against the running app.</p></div>
-  <dl>
-    <div><dt class="mono"><span>build:</span><span class="in">type: dockerfile</span></dt><dd><b id="m-release">…</b><span>Built on this server from <a href="https://github.com/shipkeepdev/demo/commits/main" rel="noopener">the latest commit</a>, without root.</span></dd></div>
-    <div><dt class="mono"><span>run:</span><span class="in">healthcheck:</span><span class="in in2">path: /health</span></dt><dd><b id="m-health">…</b><span>A new container gets traffic only after answering here.</span></dd></div>
-    <div><dt class="mono"><span>scale:</span><span class="in">replicas: 2</span></dt><dd><b id="m-replicas">…</b><span>One can leave while the other answers.</span></dd></div>
-    <div><dt class="mono"><span>resources:</span><span class="in">memory: 128Mi</span></dt><dd><b id="m-memory">…</b><span class="gauge" aria-hidden="true"><i id="m-gauge"></i></span></dd></div>
-    <div><dt class="mono"><span>domains:</span><span class="in">- demo.shipkeep.dev</span></dt><dd><b id="m-domain">…</b><span>Caddy got the certificate, and renews it.</span></dd></div>
-  </dl>
-</section>
+  <div class="row">
+    <div class="box slate stub" aria-hidden="true"></div>
+    <ul class="live" id="rows" aria-label="Containers answering"></ul>
+    <div class="box grey stub" aria-hidden="true"></div>
+  </div>
 
-<section class="log" aria-labelledby="log-t">
-  <h2 id="log-t">Ship’s log</h2>
-  <ol id="log" reversed></ol>
-  <p class="how">A line is a push to <a href="https://github.com/shipkeepdev/demo" rel="noopener">the repository</a>. If a release goes wrong, a click brings the one before back from the image already built.</p>
-</section>
+  <section class="row" id="manifest" aria-labelledby="man-t">
+    <div class="box grey stub" aria-hidden="true"></div>
+    <div class="box pale file">
+      <div class="intro"><h2 id="man-t">What the file asks, and what is true now</h2><p>On top, the <code>shipkeep.yml</code> of this page. Under it, what your browser sees of the running app.</p></div>
+      <dl>
+        <div><dt class="mono"><span>build:</span><span class="in">type: dockerfile</span></dt><dd><b id="m-release">…</b><span>Built on this server from <a href="https://github.com/shipkeepdev/demo/commits/main" rel="noopener">the latest commit</a>, without root.</span></dd></div>
+        <div><dt class="mono"><span>healthcheck:</span><span class="in">path: /health</span></dt><dd><b id="m-health">…</b><span>A new container gets traffic only after answering here.</span></dd></div>
+        <div><dt class="mono"><span>scale:</span><span class="in">replicas: 2</span></dt><dd><b id="m-replicas">…</b><span>One can leave while the other answers.</span></dd></div>
+        <div><dt class="mono"><span>resources:</span><span class="in">memory: 128Mi</span></dt><dd><b id="m-memory">…</b><span id="m-memory-who">of the container that started last</span></dd></div>
+        <div><dt class="mono"><span>domains:</span><span class="in">- demo.shipkeep.dev</span></dt><dd><b id="m-domain">…</b><span>Caddy got the certificate, and renews it.</span></dd></div>
+      </dl>
+    </div>
+    <div class="box rust stub" aria-hidden="true"></div>
+  </section>
 
-<section class="berth" aria-labelledby="berth-t">
-  <a class="shot" href="https://live.minervadesk.com" rel="noopener" tabindex="-1" aria-hidden="true"><img src="/minervadesk.webp" alt="" width="2040" height="1290" loading="lazy" decoding="async"></a>
-  <div class="cap"><h2 id="berth-t">Also on board: MinervaDesk</h2><p>The site of a real product, an HR platform for African companies. It has its own private repository, domain, certificate and limits, on the same server.</p><a class="btn-o" href="https://live.minervadesk.com" rel="noopener">Open the site</a></div>
-</section>
+  <section class="row" aria-labelledby="berth-t">
+    <div class="box slate stub" aria-hidden="true"></div>
+    <div class="box blue berth">
+      <div class="cap"><h2 id="berth-t" data-paint="MinervaDesk">MinervaDesk</h2><p>Also on board: the site of a real product, an HR platform for African companies. It has its own private repository, domain, certificate and limits, on the same server.</p><a class="btn" href="https://live.minervadesk.com" rel="noopener">Open the site</a></div>
+      <a class="shot" href="https://live.minervadesk.com" rel="noopener" tabindex="-1" aria-hidden="true"><img src="/minervadesk.webp" alt="" width="2040" height="1290" loading="lazy" decoding="async"></a>
+    </div>
+    <div class="box grey stub" aria-hidden="true"></div>
+  </section>
+</div>
+
+<div class="hull" data-lamp>
+  <section class="log" aria-labelledby="log-t">
+    <div><h2 id="log-t">Ship’s log</h2><p>Each line is a push to <a href="https://github.com/shipkeepdev/demo" rel="noopener">the repository</a>. If a release goes wrong, a click brings the one before back from the image already built.</p></div>
+    <ol id="log" reversed></ol>
+  </section>
+  <section class="end" aria-labelledby="last">
+    <h2 class="last" id="last">Your server can carry yours</h2>
+    <div class="act"><a class="btn" href="https://docs.shipkeep.dev/start/install/">Install Shipkeep</a><a class="btn-o" href="https://github.com/shipkeepdev/shipkeep" rel="noopener">See it on GitHub</a></div>
+  </section>
+</div>
 </main>
 
-<footer class="end">
-  <p class="last">Your server can carry yours.</p>
-  <div class="act"><a class="btn" href="https://docs.shipkeep.dev/start/install/">Install Shipkeep</a><a class="btn-o" href="https://github.com/shipkeepdev/shipkeep" rel="noopener">See it on GitHub</a></div>
+<footer class="foot">
+  <canvas id="water" aria-hidden="true"></canvas>
   <p class="fine">Shipkeep is open source and in beta: use a server you can afford to lose. Server by <a href="https://enzonic.com" rel="noopener">Enzonic</a>.</p>
 </footer>
 </body>
