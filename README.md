@@ -1,6 +1,6 @@
 # Shipkeep live demo
 
-The page at [demo.shipkeep.dev](https://demo.shipkeep.dev): a small Node.js app that [Shipkeep](https://shipkeep.dev) deploys from this repository. It shows which containers answer your browser, live, so you can watch one release hand over to the next.
+The page at [demo.shipkeep.dev](https://demo.shipkeep.dev): a small Node.js app that [Shipkeep](https://shipkeep.dev) deploys from this repository. It draws them as the cargo of a ship: a light goes to the container that answers each request, and a crane changes the cargo when a release replaces the one before.
 
 The server behind it is sponsored by [Enzonic](https://enzonic.com).
 
@@ -13,7 +13,7 @@ The server behind it is sponsored by [Enzonic](https://enzonic.com).
 
 A rollback does the last two steps with an image that is already built. Everything Shipkeep needs to know is in [`shipkeep.yml`](shipkeep.yml).
 
-To see it, change `number` and `title` in [`release.json`](release.json), commit, and keep the page open.
+To see it, add a line to the `log` of [`release.json`](release.json), commit, and keep the page open.
 
 ## Run it
 
@@ -26,12 +26,13 @@ npm test
 
 | File | What it is |
 | --- | --- |
-| `server.js` | The server: the files of `public/`, `/health` and `/api/status` |
-| `public/demo.js`, `public/demo.css` | The live panel |
+| `server.js` | The server: the files of `public/`, `/health`, `/api/status` and `/api/log` |
+| `public/ship.js` | The drawing |
+| `public/demo.js`, `public/demo.css` | What the page asks the app, and its styles |
 | `public/index.html` | The page |
-| `release.json` | The release the page announces |
+| `release.json` | The log of releases: its last line is this one |
 
-`site.css`, the drawings and the images come from [Shipkeep's landing page](https://github.com/shipkeepdev/shipkeep/tree/main/apps/landing).
+The colours, the type and the theme are those of [Shipkeep's landing page](https://github.com/shipkeepdev/shipkeep/tree/main/apps/landing).
 
 ## License
 

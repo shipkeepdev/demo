@@ -27,14 +27,23 @@ const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-/** Checks release.json, so that a mistake fails the build's health check and never goes live. */
+/**
+ * Checks release.json, so that a mistake fails the build's health check and never goes live. It is the
+ * log of every release, oldest first: the last one is this release.
+ */
 export function parseRelease(text) {
-  const release = JSON.parse(text);
-  const { number, title } = release;
-  if (!Number.isInteger(number) || number < 1) throw new Error('release.json: number must be 1 or more');
-  if (typeof title !== 'string' || !title.trim() || title.length > 80)
-    throw new Error('release.json: title must be 1 to 80 characters');
-  return { number, title: title.trim() };
+  const { log } = JSON.parse(text);
+  if (!Array.isArray(log) || !log.length) throw new Error('release.json: log must hold at least one release');
+  const releases = log.map(({ number, title, date }, index) => {
+    if (number !== index + 1) throw new Error('release.json: numbers must follow each other from 1');
+    if (typeof title !== 'string' || !title.trim() || title.length > 80)
+      throw new Error('release.json: title must be 1 to 80 characters');
+    if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || Number.isNaN(Date.parse(date)))
+      throw new Error('release.json: date must be a day, such as 2026-12-22');
+    return { number, title: title.trim(), date };
+  });
+  const { number, title } = releases.at(-1);
+  return { release: { number, title }, log: releases };
 }
 
 /** Every file of public/, read once: an address can name nothing else. */
@@ -54,7 +63,7 @@ async function publicFiles(directory) {
 }
 
 export async function createApp({ root = new URL('.', import.meta.url), now = Date.now } = {}) {
-  const release = parseRelease(await readFile(new URL('release.json', root), 'utf8'));
+  const { release, log } = parseRelease(await readFile(new URL('release.json', root), 'utf8'));
   const files = await publicFiles(fileURLToPath(new URL('public/', root)));
   const startedAt = now();
   const instance = hostname().slice(0, 12);
@@ -88,6 +97,8 @@ export async function createApp({ root = new URL('.', import.meta.url), now = Da
         memoryBytes: process.memoryUsage().rss,
       });
     }
+
+    if (path === '/api/log') return json(200, log);
 
     const file = files.get(path);
     if (!file) return send(404, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Not found\n');

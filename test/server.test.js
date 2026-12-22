@@ -36,27 +36,43 @@ test('says which container answered, and counts what it served', async () => {
 test('serves every file the page and its styles ask for', async () => {
   const page = await (await fetch(base)).text();
   const asked = [...page.matchAll(/(?:href|src)="(\/[^"#]*)"/g)].map(([, path]) => path);
-  for (const sheet of ['/site.css', '/demo.css'])
-    for (const [, path] of (await (await fetch(base + sheet)).text()).matchAll(/url\((\/[^)]+)\)/g))
-      // The landing page's service logos are in its stylesheet, and on no element of this page.
-      if (!path.startsWith('/logos/')) asked.push(path);
+  for (const [, path] of (await (await fetch(`${base}/demo.css`)).text()).matchAll(/url\((\/[^)]+)\)/g))
+    asked.push(path);
   assert.ok(asked.length > 10);
   for (const path of new Set(asked)) assert.equal((await fetch(base + path)).status, 200, path);
 });
 
 test('answers 304 to a known file, 404 to any other path, 405 to a write', async () => {
-  const { headers } = await fetch(`${base}/site.css`);
-  const again = await fetch(`${base}/site.css`, { headers: { 'If-None-Match': headers.get('etag') } });
+  const { headers } = await fetch(`${base}/demo.css`);
+  const again = await fetch(`${base}/demo.css`, { headers: { 'If-None-Match': headers.get('etag') } });
   assert.equal(again.status, 304);
   for (const path of ['/release.json', '/../server.js', '/%2e%2e/server.js', '/public/app.js', '/nope'])
     assert.equal((await fetch(base + path)).status, 404, path);
   assert.equal((await fetch(base, { method: 'POST', body: 'x' })).status, 405);
 });
 
+test('gives the log of releases, the last one being this one', async () => {
+  const log = await (await fetch(`${base}/api/log`)).json();
+  assert.equal(log.at(-1).number, app.release.number);
+  assert.equal(log.at(-1).title, app.release.title);
+});
+
 test('refuses a release file that would show nonsense', () => {
-  assert.deepEqual(parseRelease('{"number":2,"title":" Two "}'), { number: 2, title: 'Two' });
-  for (const text of ['{}', '{"number":0,"title":"x"}', '{"number":1,"title":" "}', `{"number":1,"title":"${'x'.repeat(81)}"}`, 'no'])
-    assert.throws(() => parseRelease(text));
+  const one = { number: 1, title: ' One ', date: '2026-12-21' };
+  const file = (...log) => JSON.stringify({ log });
+  assert.deepEqual(parseRelease(file(one, { ...one, number: 2, title: 'Two' })).release, { number: 2, title: 'Two' });
+  for (const text of [
+    '{}',
+    'no',
+    file(),
+    file({ ...one, number: 2 }),
+    file(one, one),
+    file({ ...one, title: ' ' }),
+    file({ ...one, title: 'x'.repeat(81) }),
+    file({ ...one, date: 'yesterday' }),
+    file({ ...one, date: '2026-13-41' }),
+  ])
+    assert.throws(() => parseRelease(text), text);
 });
 
 test('stops: the health check fails first, and no connection is taken any more', async () => {
