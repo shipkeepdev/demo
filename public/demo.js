@@ -235,6 +235,7 @@
 
   const get = (path) => fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT) });
   const ask = async () => {
+    let answered = false;
     sent += 1;
     const start = performance.now();
     try {
@@ -249,6 +250,7 @@
       window.ship.answered(status.instance, status.release.number);
       rows.get(status.instance)?.heart.beat();
       if (!calm.matches) rows.get(status.instance)?.flash.animate([{ opacity: 0.9 }, { opacity: 0 }], 650);
+      answered = true;
     } catch {
       failed += 1;
       track.push(null);
@@ -257,7 +259,21 @@
     }
     if (track.length > TICKS) track.shift();
     draw();
+    return answered;
   };
+
+  // A missing count never disables the link or interrupts a burst.
+  get('/api/stars')
+    .then((response) => response.ok ? response.json() : null)
+    .then((data) => {
+      if (!Number.isSafeInteger(data?.stars) || data.stars < 0) return;
+      const badge = $('#star-count');
+      badge.textContent = new Intl.NumberFormat('en', { notation: 'compact' }).format(data.stars);
+      badge.title = plural(data.stars, 'star');
+      badge.hidden = false;
+      $('.star-link').setAttribute('aria-label', 'Star Shipkeep on GitHub, ' + badge.title + ' (opens in a new tab)');
+    })
+    .catch(() => { /* Keep the ordinary GitHub link. */ });
 
   let timer;
   const loop = async () => {
@@ -272,18 +288,29 @@
 
   // A burst, six at a time as a browser would: the visitor sees them spread over the containers.
   const burst = $('#burst');
+  const invite = $('#star-invite');
+  let dismissed = false;
+  try { dismissed = sessionStorage.getItem('shipkeep-star-dismissed') === 'yes'; } catch {}
+  $('#star-dismiss').addEventListener('click', () => {
+    dismissed = true;
+    invite.hidden = true;
+    burst.focus({ preventScroll: true });
+    try { sessionStorage.setItem('shipkeep-star-dismissed', 'yes'); } catch {}
+  });
   burst.addEventListener('click', async () => {
     if (burst.getAttribute('aria-disabled') === 'true') return;
     burst.setAttribute('aria-disabled', 'true');
     let left = BURST;
+    let answered = 0;
     const worker = async () => {
       while (left-- > 0) {
-        await ask();
+        if (await ask()) answered++;
         await new Promise((resolve) => setTimeout(resolve, 60));
       }
     };
     await Promise.all(Array.from({ length: 6 }, worker));
     burst.removeAttribute('aria-disabled');
+    invite.hidden = dismissed || answered !== BURST;
   });
 
   const health = async () => {
