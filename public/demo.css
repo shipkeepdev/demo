@@ -252,3 +252,16 @@ h1{font-size:40px}
 .stub{width:200px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}.scene{position:relative;top:0}}
+
+/* The main project stays reachable even on phones and when the count is unavailable. */
+.top nav .star-link{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:7px 14px;border:1px solid var(--line);background:rgba(var(--veil),.44);border-radius:30px;color:var(--ink);font-weight:550;white-space:nowrap}
+.top nav .star-link:hover{border-color:currentColor;text-decoration:none}
+.star-link:hover svg,.star-link:focus-visible svg{fill:currentColor}
+#star-count{border-left:1px solid var(--line);padding-left:9px;font:500 13px 'Geist Mono',monospace}
+#star-invite:not([hidden]){display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:4px 4px 4px 15px;max-width:100%;background:rgba(var(--veil),.92);border:1px solid var(--line);border-radius:21px;color:var(--soft);font-size:14px;line-height:1.4}
+#star-invite a{color:var(--ink);font-weight:550}
+#star-dismiss{display:grid;place-items:center;cursor:pointer;font-size:21px;line-height:1;background:transparent;color:inherit;border:none;border-radius:50%;min-width:32px;min-height:32px}
+#star-dismiss:hover{background:var(--line)}
+@media(max-width:900px){.top nav{gap:12px}.top nav a:not(.star-link){display:none}}
+@media(max-width:470px){.top,.top nav{gap:8px}.top nav .star-link{font-size:13px;padding:6px 10px;gap:6px}.star-name{display:none}#star-count{font-size:12px;padding-left:6px}#star-invite:not([hidden]){font-size:13px;margin-top:10px}}
+@media(max-width:365px){.brand span{display:none}}
