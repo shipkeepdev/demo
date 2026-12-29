@@ -30,7 +30,7 @@
 <a class="skip" href="#deck">Skip the live drawing</a>
 <header class="top">
   <a class="brand" href="https://shipkeep.dev" aria-label="Shipkeep"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M5 21 L16 10 L27 21" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="square"/><path d="M5 29 L16 18 L27 29" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="square" opacity="0.45"/></svg><span>Shipkeep</span></a>
-  <nav aria-label="Navigation"><a href="https://github.com/shipkeepdev/demo" rel="noopener">This page’s code</a><a href="https://docs.shipkeep.dev/start/install/">Install Shipkeep</a><button type="button" class="ib" data-theme-toggle aria-label="Light mode" title="Light mode"><i class="ti ti-sun" aria-hidden="true"></i></button></nav>
+  <nav aria-label="Navigation"><a href="https://github.com/shipkeepdev/demo" rel="noopener">This page’s code</a><a href="https://docs.shipkeep.dev/start/install/">Install Shipkeep</a><a class="star-link" href="https://github.com/shipkeepdev/shipkeep" target="_blank" rel="noopener noreferrer" aria-label="Star Shipkeep on GitHub (opens in a new tab)"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2 3 6.4 7 1-5 4.9 1.2 7L12 18l-6.2 3.3 1.2-7-5-4.9 7-1Z"/></svg><span>Star<span class="star-name"> Shipkeep</span></span><span id="star-count" hidden></span></a><button type="button" class="ib" data-theme-toggle aria-label="Light mode" title="Light mode"><i class="ti ti-sun" aria-hidden="true"></i></button></nav>
 </header>
 
 <main>
@@ -41,6 +41,10 @@
     <h1 id="title">This page runs on Shipkeep.</h1>
     <p>The ship is one server. The red containers on its deck run the page you are reading. Send them requests, and see which one answers.</p>
     <div class="act"><button type="button" class="btn" id="burst">Send 24 requests</button><div class="now mono"><span id="who" aria-hidden="true">Asking the ship</span><span id="tally">connecting</span></div></div>
+    <div id="star-invite" hidden>
+      <span role="status">Enjoyed the demo? <a href="https://github.com/shipkeepdev/shipkeep" target="_blank" rel="noopener noreferrer">Star Shipkeep on GitHub ↗</a></span>
+      <button type="button" id="star-dismiss" aria-label="Dismiss GitHub invitation">×</button>
+    </div>
   </div>
   <div class="wake" aria-labelledby="wake-t" role="group">
     <div class="ticks" id="ticks" role="img" aria-label="The last requests of this tab, oldest first"></div>

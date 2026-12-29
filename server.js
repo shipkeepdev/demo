@@ -63,7 +63,36 @@ async function publicFiles(directory) {
   return files;
 }
 
-export async function createApp({ root = new URL('.', import.meta.url), now = Date.now } = {}) {
+// One bounded, anonymous GitHub read per cache window and replica. No visitor data is forwarded.
+export function starReader(request, now) {
+  let stars = null;
+  let retryAt = 0;
+  let pending;
+  const refresh = async () => {
+    try {
+      const response = await request('https://api.github.com/repos/shipkeepdev/shipkeep', {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'shipkeep-demo' },
+        signal: AbortSignal.timeout(2500),
+        redirect: 'error',
+      });
+      if (!response.ok) throw new Error('Counter unavailable');
+      const value = (await response.json()).stargazers_count;
+      stars = Number.isSafeInteger(value) && value >= 0 ? value : null;
+    } catch {
+      stars = null;
+    }
+    retryAt = now() + (stars === null ? 60000 : 600000);
+    return stars;
+  };
+  return async () => {
+    if (now() < retryAt) return stars;
+    pending ??= refresh().finally(() => { pending = undefined; });
+    return pending;
+  };
+}
+
+export async function createApp({ root = new URL('.', import.meta.url), now = Date.now, fetchRepository = fetch } = {}) {
+  const readStars = starReader(fetchRepository, now);
   const { release, log } = parseRelease(await readFile(new URL('release.json', root), 'utf8'));
   const files = await publicFiles(fileURLToPath(new URL('public/', root)));
   const startedAt = now();
@@ -88,6 +117,7 @@ export async function createApp({ root = new URL('.', import.meta.url), now = Da
     const path = (request.url ?? '/').split('?', 1)[0];
 
     if (path === '/health') return json(stopping ? 503 : 200, { status: stopping ? 'stopping' : 'ok' });
+    if (path === '/api/stars') return void readStars().then((stars) => json(200, { stars }));
     if (path === '/api/status') {
       served += 1;
       return json(200, {
