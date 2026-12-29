@@ -262,11 +262,11 @@
     return answered;
   };
 
-  // A missing count never disables the link or interrupts a burst.
+  // A missing count never disables the link or interrupts a burst. A small one says little: it shows from 100.
   get('/api/stars')
     .then((response) => response.ok ? response.json() : null)
     .then((data) => {
-      if (!Number.isSafeInteger(data?.stars) || data.stars < 0) return;
+      if (!Number.isSafeInteger(data?.stars) || data.stars < 100) return;
       const badge = $('#star-count');
       badge.textContent = new Intl.NumberFormat('en', { notation: 'compact' }).format(data.stars);
       badge.title = plural(data.stars, 'star');

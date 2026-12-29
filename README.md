@@ -47,6 +47,7 @@ The ship is our own 3D model, path traced with [three.js](https://threejs.org) a
 
 The header always links to the main Shipkeep repository. `GET /api/stars` reads its public star count
 through the app, with a ten-minute cache per replica and a one-minute retry delay. No token, visitor
-headers or cookies go to GitHub. If outbound access is unavailable the button works without a number.
+headers or cookies go to GitHub. The number shows from 100 stars. Below that, or without outbound access,
+the button works without it.
 After a visitor sends a complete successful burst, a dismissible link appears below the result.
 Dismissal lasts for the tab session when storage is available. Only GitHub can record a star.
