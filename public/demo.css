@@ -228,7 +228,7 @@ h1{font-size:40px}
 .head,.intro{grid-template-columns:minmax(0,1fr)}
 .head{padding:44px 34px 46px}
 .live{flex-direction:column;gap:5px;min-height:481px}
-.live li{flex:none;padding:36px 34px 36px;min-height:238px}
+.live li{flex:1 0 auto;padding:36px 34px 36px;min-height:238px}
 .live li.gone{transform:translateY(-30px)}
 .live .tag{right:auto;left:34px;top:32px}
 .live .name{font-size:clamp(24px,12.4cqi,40px);}
