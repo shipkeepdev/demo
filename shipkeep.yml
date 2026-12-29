@@ -14,9 +14,12 @@ resources:
   cpu: 200m
   memory: 128Mi
 
-# Two containers, so that a deployment replaces them while the page keeps answering.
+# Two containers, so that a deployment replaces them while the page keeps answering. Both on the
+# server that demo.shipkeep.dev points to: a container elsewhere would get none of the visits.
 scale:
   replicas: 2
+  placement:
+    nodes: [shipkeep-demo]
 
 domains:
   - demo.shipkeep.dev
